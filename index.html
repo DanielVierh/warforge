@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>WARFORGE – Echtzeit-Strategie im Browser</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="res" id="res-metal" data-tip="<b>Metall</b><br>Für Gebäude, Panzer und schwere Technik.">
+      <span class="ico i-metal"></span><b id="v-metal">0</b><small id="d-metal"></small></div>
+    <div class="res" id="res-oil" data-tip="<b>Öl</b><br>Für Fahrzeuge, Panzer und Treibstoff.">
+      <span class="ico i-oil"></span><b id="v-oil">0</b><small id="d-oil"></small></div>
+    <div class="res" id="res-power" data-tip="<b>Energie</b><br>Produktion / Verbrauch. Bei Mangel arbeitet die Basis langsamer.">
+      <span class="ico i-power"></span><b id="v-power">0/0</b>
+      <div class="pbar"><i id="b-power"></i></div></div>
+    <div class="res" id="res-money" data-tip="<b>Geld</b><br>Wird durch Raffinerien, Minen und die Kommandozentrale erwirtschaftet.">
+      <span class="ico i-money"></span><b id="v-money">0</b><small id="d-money"></small></div>
+    <div class="res" id="res-pop" data-tip="<b>Einheitenlimit</b>"><span class="ico i-pop"></span><b id="v-pop">0/100</b></div>
+    <div class="res" id="res-time"><span class="ico i-time"></span><b id="v-time">00:00</b></div>
+    <div id="modeinfo"></div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="btn-speed" data-tip="Spielgeschwindigkeit ändern">1x</button>
+    <button class="tbtn" id="btn-tech" data-tip="Forschungsübersicht öffnen (T)">🔬 Forschung</button>
+    <button class="tbtn" id="btn-menu" data-tip="Pausenmenü (Esc)">☰ Menü</button>
+  </div>
+
+  <div id="leftpanel">
+    <canvas id="minimap" width="196" height="196"></canvas>
+    <div id="baseinfo"></div>
+  </div>
+
+  <div id="rightpanel">
+    <h4>Bauprojekte</h4><div id="projects"></div>
+    <h4>Produktion &amp; Forschung</h4><div id="queues"></div>
+    <h4>Meldungen</h4><div id="messages"></div>
+  </div>
+
+  <div id="bottompanel">
+    <div id="selinfo"></div>
+    <div id="cmdwrap">
+      <div id="cmdtabs">
+        <button data-tab="build">🏗 Bauen (B)</button>
+        <button data-tab="prod">⚙ Produktion</button>
+        <button data-tab="cmd">🎯 Befehle</button>
+      </div>
+      <div id="cmdcard"></div>
+    </div>
+  </div>
+
+  <div id="objectives" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+  <div id="hint" class="hidden"></div>
+</div>
+
+<div id="tooltip" class="hidden"></div>
+<div id="screens"></div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -195,17 +195,6 @@ const BLD_DRAW = {
     // Container-Schuppen
     box(c, x + w * 0.1, y + h * 0.88, w * 0.3, h * 0.14, 10, '#3e6fa0', '#2c4f75');
     c.fillStyle = 'rgba(255,255,255,0.18)'; for (let i = 1; i < 6; i++) c.fillRect(x + w * 0.1 + i * w * 0.05, y + h * 0.88 - 9, 1, 10 + h * 0.14);
-    // Förderturm (Gitterkonstruktion)
-    const bx = x + w * 0.28, by = y + h * 0.78;
-    c.strokeStyle = '#2b3036'; c.lineWidth = 3.5;
-    c.beginPath(); c.moveTo(bx - 13, by); c.lineTo(bx - 4, by - 50); c.moveTo(bx + 13, by); c.lineTo(bx + 4, by - 50); c.stroke();
-    c.strokeStyle = PAL.gold; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(bx - 11, by - 10); c.lineTo(bx + 11, by - 25); c.moveTo(bx + 11, by - 10); c.lineTo(bx - 11, by - 25);
-    c.moveTo(bx - 8, by - 28); c.lineTo(bx + 8, by - 40); c.moveTo(bx + 8, by - 28); c.lineTo(bx - 8, by - 40); c.stroke();
-    c.fillStyle = lg(c, 0, by - 56, 0, by - 47, [0, '#f0c040', 1, '#a77a14']); c.fillRect(bx - 9, by - 56, 18, 9);
-    c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1; c.strokeRect(bx - 8.5, by - 55.5, 17, 8);
-    c.save(); c.translate(bx, by - 51); c.rotate(o.active ? o.t * 3 : 0);
-    c.strokeStyle = '#1c1f23'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 7, 0, TAU); c.moveTo(-7, 0); c.lineTo(7, 0); c.moveTo(0, -7); c.lineTo(0, 7); c.stroke(); c.restore();
     // Förderband
     c.fillStyle = '#17191c'; c.fillRect(x + w * 0.45, y + h * 0.55, w * 0.45, 10);
     c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + w * 0.45, y + h * 0.55, w * 0.45, 1);
@@ -221,6 +210,23 @@ const BLD_DRAW = {
     }
     c.fillStyle = o.team; c.fillRect(x + w * 0.5, y + h - 12, 22, 5);
     c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x + w * 0.5, y + h - 12, 22, 1);
+    // Fördergerüst und Seilscheibe liegen vor den übrigen Anlagenteilen.
+    const bx = x + w * 0.3, by = y + h * 0.8, wheelY = by - 66;
+    c.fillStyle = '#171a1d'; c.beginPath(); c.ellipse(bx, by, 18, 7, 0, 0, TAU); c.fill();
+    c.fillStyle = '#8d979f'; c.fillRect(bx - 7, by - 8, 14, 8);
+    c.strokeStyle = '#1b2024'; c.lineWidth = 7; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(bx - 20, by + 2); c.lineTo(bx - 9, wheelY - 2); c.lineTo(bx + 9, wheelY - 2); c.lineTo(bx + 20, by + 2); c.stroke();
+    c.strokeStyle = '#d6a52d'; c.lineWidth = 4; c.stroke();
+    c.strokeStyle = '#22282c'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(bx - 16, by - 17); c.lineTo(bx + 13, by - 39); c.moveTo(bx + 16, by - 17); c.lineTo(bx - 13, by - 39);
+    c.moveTo(bx - 13, by - 39); c.lineTo(bx + 10, by - 58); c.moveTo(bx + 13, by - 39); c.lineTo(bx - 10, by - 58); c.stroke();
+    c.strokeStyle = '#f1c44e'; c.lineWidth = 1.5; c.stroke();
+    c.strokeStyle = '#c9d0d4'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx + 7, wheelY + 1); c.lineTo(bx + 7, by - 7); c.stroke();
+    c.fillStyle = '#23282c'; c.beginPath(); c.arc(bx, wheelY, 12, 0, TAU); c.fill();
+    c.save(); c.translate(bx, wheelY); c.rotate(o.active ? o.t * 3 : 0);
+    c.strokeStyle = '#f3c64b'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 9, 0, TAU);
+    c.moveTo(-9, 0); c.lineTo(9, 0); c.moveTo(0, -9); c.lineTo(0, 9); c.stroke();
+    c.fillStyle = '#e5e9e9'; c.beginPath(); c.arc(0, 0, 2.5, 0, TAU); c.fill(); c.restore();
   },
   refinery(c, x, y, w, h, o) {
     pad(c, x + 1, y + 1, w - 2, h - 2, '#464b50');

@@ -73,7 +73,8 @@ class UI {
       Die Munitionsfabrik versorgt Artilleriestellungen; Lazarett und Panzerwerkstatt versorgen Einheiten in ihrer Nähe.
       Eine optionale Schutzzeit schützt deine Einheiten und Gebäude; du darfst selbst angreifen. Im Überlebensmodus beginnen die Wellen danach.
       Auf Touchscreens wählt Antippen aus oder erteilt Befehle, Ziehen verschiebt die Karte und zwei Finger zoomen.
-      „Mehrfach“ aktiviert additive Auswahl und Auswahlrahmen. Bauplätze werden angetippt und anschließend bestätigt.</div>
+      „Mehrfach“ aktiviert additive Auswahl und Auswahlrahmen. „Bauen &amp; Befehle“ öffnet Bau, Produktion und Befehle.
+      Bauplätze werden angetippt und anschließend bestätigt.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -110,6 +111,9 @@ class UI {
     });
     this.$('btn-menu').onclick = () => this.app.togglePause();
     this.$('btn-tech').onclick = () => this.toggleTech();
+    this.$('touch-actions').onclick = () => this.setMobileMenu(true);
+    this.$('mobile-command-close').onclick = () => this.setMobileMenu(false);
+    this.$('mobile-command-backdrop').onclick = () => this.setMobileMenu(false);
     this.$('btn-speed').onclick = () => {
       const a = this.app; a.speed = a.speed >= 3 ? 1 : a.speed + 1;
       this.$('btn-speed').textContent = a.speed + 'x';
@@ -118,11 +122,30 @@ class UI {
     // Tooltips
     const tip = this.$('tooltip');
     document.body.addEventListener('mouseover', e => {
+      if (this.app.touchMode) { tip.classList.add('hidden'); return; }
       const el = e.target.closest('[data-tip]');
       if (el && el.dataset.tip) { tip.innerHTML = el.dataset.tip; tip.classList.remove('hidden'); this.moveTip(e); }
       else tip.classList.add('hidden');
     });
     document.body.addEventListener('mousemove', e => { if (!tip.classList.contains('hidden')) this.moveTip(e); });
+  }
+  setMobileMenu(open) {
+    const panel = this.$('bottompanel');
+    panel.classList.toggle('mobile-open', open);
+    this.$('mobile-command-backdrop').classList.toggle('hidden', !open);
+    this.$('touch-actions').setAttribute('aria-expanded', String(open));
+    if (open) {
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', 'Bauen und Befehle');
+      this.$('mobile-command-error').textContent = '';
+      this.updateSelInfo();
+      this.updateCmdCard();
+    } else {
+      panel.removeAttribute('role');
+      panel.removeAttribute('aria-modal');
+      panel.removeAttribute('aria-label');
+    }
   }
   moveTip(e) {
     const tip = this.$('tooltip');
@@ -344,14 +367,21 @@ class UI {
     const open = force != null ? force : !this.techOpen;
     if (!this.app.game || this.app.game.over) return;
     this.techOpen = open;
-    if (open) { this.renderTech(); this.overlay('tech'); this.app.paused = false; }
+    if (open) { this.setMobileMenu(false); this.renderTech(); this.overlay('tech'); this.app.paused = false; }
     else this.hideOverlay('tech');
     this.cancelModes();
   }
 
   renderTech() {
-    const g = this.app.game, p = g.players[0];
-    let h = `<div class="panel" style="max-width:98vw"><h2>Forschung</h2>`;
+    const g = this.app.game, p = g.players[0], scr = this.$('scr-tech');
+    if (!scr.querySelector('.tech-panel')) {
+      scr.innerHTML = `<div class="panel tech-panel" style="max-width:98vw">
+        <div class="tech-header"><h2>Forschung</h2><button class="tech-close" data-act="techclose" aria-label="Forschung schließen">✕</button></div>
+        <div class="tech-content"></div>
+        <div class="btnrow"><button class="btn" data-act="techclose">Schließen (T)</button></div></div>`;
+    }
+    const content = scr.querySelector('.tech-content'), scrollTop = content.scrollTop, scrollLeft = content.scrollLeft;
+    let h = '';
     if (!p.counts.lab) h += `<div style="text-align:center;color:#ff8a73;margin-bottom:8px">Ein Forschungslabor wird benötigt, um Forschungen zu starten.</div>`;
     if (p.research) {
       const r = p.research, t = TECHS[r.id], tot = t.time * p.mods.prod;
@@ -373,8 +403,10 @@ class UI {
       }
       h += `</div>`;
     }
-    h += `</div><div class="btnrow"><button class="btn" data-act="techclose">Schließen (T)</button></div></div>`;
-    this.$('scr-tech').innerHTML = h;
+    h += `</div>`;
+    content.innerHTML = h;
+    content.scrollTop = scrollTop;
+    content.scrollLeft = scrollLeft;
   }
 
   showResult(result) {
@@ -419,7 +451,14 @@ class UI {
     const h = this.$('hint');
     if (text) { h.textContent = text; h.classList.remove('hidden'); } else h.classList.add('hidden');
   }
-  error(text) { this.addMessage(text, 'danger'); if (this.app.touchMode) this.hint(text); this.app.audio.play('ui_err'); }
+  error(text) {
+    this.addMessage(text, 'danger');
+    if (this.app.touchMode) {
+      this.hint(text);
+      if (this.$('bottompanel').classList.contains('mobile-open')) this.$('mobile-command-error').textContent = text;
+    }
+    this.app.audio.play('ui_err');
+  }
 
   /* ---------- Auswahl ---------- */
   setSel(list, keepTab) {
@@ -472,6 +511,7 @@ class UI {
     this.cmd = null;
     if (this.app.touch) this.app.touch.placementReady = false;
     this.placing = { type, tx: 0, ty: 0, ok: false, reason: '' };
+    if (this.app.touchMode) this.setMobileMenu(false);
     this.updatePlacing();
     this.hint((this.app.touchMode ? 'Bauplatz antippen und bestätigen · Abbrechen zum Beenden' : 'Linksklick: platzieren (Umschalt = mehrere) · Rechtsklick / Esc: abbrechen') + (BUILDINGS[type].node ? ' · ' + (BUILDINGS[type].node === 'metal' ? 'auf Metallvorkommen' : 'auf Ölvorkommen') + ' bauen' : ''));
     if (this.app.touch) this.app.touch.refresh();
@@ -653,6 +693,7 @@ class UI {
     if (k === 'escape') {
       if (this.techOpen) { this.toggleTech(false); return; }
       for (const s of ['help', 'settings', 'saves']) if (this.$('scr-' + s).classList.contains('show')) { this.hideOverlay(s); return; }
+      if (app.touchMode && this.$('bottompanel').classList.contains('mobile-open')) { this.setMobileMenu(false); return; }
       if (this.placing || this.cmd) { this.cancelModes(); return; }
       if (this.sel.length) { this.setSel([]); return; }
       app.togglePause(); return;
@@ -1067,11 +1108,11 @@ class UI {
         let b = mk('wide', null, 'Stopp', '', { hk: 'X' }); b.onclick = () => this.cmdStop();
         if (this.app.touchMode) {
           b = mk('wide ' + (this.cmd === 'move' ? 'act' : ''), null, 'Bewegen', '');
-          b.onclick = () => { this.cancelModes(); this.cmd = 'move'; this.hint('Bewegungsziel antippen · Abbrechen zum Beenden'); };
+          b.onclick = () => { this.cancelModes(); this.cmd = 'move'; this.app.touch.refresh(); this.setMobileMenu(false); this.hint('Bewegungsziel antippen · Abbrechen zum Beenden'); };
         }
         if (own.some(u => weaponOf(u.def))) {
           b = mk('wide ' + (this.cmd === 'attackmove' ? 'act' : ''), null, 'Angriffsbewegung', '', { hk: 'Q' });
-          b.onclick = () => { this.cancelModes(); this.cmd = 'attackmove'; this.hint(this.app.touchMode ? 'Angriffsbewegung: Ziel antippen · Abbrechen zum Beenden' : 'Angriffsbewegung: Ziel anklicken · Rechtsklick / Esc: abbrechen'); };
+          b.onclick = () => { this.cancelModes(); this.cmd = 'attackmove'; if (this.app.touchMode) { this.app.touch.refresh(); this.setMobileMenu(false); } this.hint(this.app.touchMode ? 'Angriffsbewegung: Ziel antippen · Abbrechen zum Beenden' : 'Angriffsbewegung: Ziel anklicken · Rechtsklick / Esc: abbrechen'); };
           b.dataset.tip = 'Einheiten bewegen sich zum Ziel und greifen unterwegs alles an.';
           b = mk('wide', null, 'Position halten', '', { hk: 'H' }); b.onclick = () => this.cmdHold();
           b.dataset.tip = 'Einheiten bleiben stehen und feuern nur innerhalb ihrer Reichweite.';
@@ -1091,6 +1132,7 @@ class UI {
   }
 
   resetForGame() {
+    this.setMobileMenu(false);
     this.sel = []; this.selSet = new Set(); this.groups = {}; this.cancelModes();
     this.sigSel = this.sigP = this.sigQ = this.sigM = this.sigBase = ''; this.cardSig = '';
     this.msgs = []; this.pings = []; this.hist = []; this.tab = 'build'; this.techOpen = false;

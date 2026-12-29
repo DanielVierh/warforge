@@ -254,3 +254,20 @@ Die Browserprüfung ersetzt keine Tests auf tatsächlichen Android-Geräten,
 iPhones oder iPads. Reale Safe Areas, iOS-/Android-Speicherbeschränkungen,
 Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden. Der
 Flugplatz und Luftfahrzeuge bleiben wie unter Update 3 dokumentiert unvollständig.
+
+# Entwicklungsstand: Update 6 – Mobile Menüs
+
+- Die Hover-Infobox wird im Touch-Modus nicht mehr angezeigt; auf dem Desktop
+  bleiben Tooltips erhalten.
+- „Bauen & Befehle“ öffnet mobil ein schließbares Modal mit Bau, Produktion,
+  Auswahl und Einheitenbefehlen statt des dauerhaft sichtbaren unteren Panels.
+  Nach Auswahl eines Bauwerks oder eines Zielbefehls schließt sich das Modal.
+  Bestätigung und Abbruch bleiben während der Platzierung direkt erreichbar.
+  Fehler bei Bau und Produktion werden auch im geöffneten Modal angezeigt.
+- Die Forschungsübersicht besitzt einen immer sichtbaren Schließen-Knopf oben
+  rechts. Ihr Inhalt scrollt separat; Aktualisierungen erhalten die
+  Scrollposition. Der bisherige Schließen-Knopf bleibt ebenfalls verfügbar.
+- `node --test tests/*.test.js`: 31 Tests bestanden. Browserprüfungen umfassten
+  320 × 568, 390 × 844 und 568 × 320, Bauplatzwahl per simuliertem Touch und
+  Bestätigung, Produktionsauftrag und -abbruch, Forschungsdialog sowie
+  Desktop-Tooltips. Echte Mobilgeräte wurden nicht geprüft.

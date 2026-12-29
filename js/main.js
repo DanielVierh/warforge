@@ -70,6 +70,8 @@ class App {
 
   setTouchMode(enabled) {
     if (this.touchMode === enabled) return;
+    this.ui.setMobileMenu(false);
+    this.ui.$('tooltip').classList.add('hidden');
     this.touchMode = enabled;
     document.documentElement.classList.toggle('touch-ui', enabled);
     this.resizeViewport();
@@ -119,7 +121,7 @@ class App {
   togglePause(force) {
     if (!this.game || this.game.over) return;
     this.paused = force != null ? force : !this.paused;
-    if (this.paused) { this.ui.cancelModes(); this.ui.overlay('pause'); }
+    if (this.paused) { this.ui.setMobileMenu(false); this.ui.cancelModes(); this.ui.overlay('pause'); }
     else for (const s of ['pause', 'help', 'settings', 'saves']) this.ui.hideOverlay(s);
   }
 

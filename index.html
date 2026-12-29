@@ -41,6 +41,7 @@
   </div>
 
   <div id="touchbar">
+    <button id="touch-actions" aria-expanded="false" aria-controls="bottompanel">Bauen &amp; Befehle</button>
     <button id="touch-select" aria-pressed="false">Mehrfach</button>
     <button id="touch-clear" class="hidden" aria-label="Auswahl aufheben">Auswahl ✕</button>
     <button id="touch-map" aria-pressed="true">Karte</button>
@@ -50,7 +51,13 @@
     <span id="touch-protection"></span>
   </div>
 
+  <div id="mobile-command-backdrop" class="hidden"></div>
   <div id="bottompanel">
+    <div id="mobile-command-header">
+      <strong>Bauen &amp; Befehle</strong>
+      <button id="mobile-command-close" aria-label="Bau- und Befehlsmenü schließen">✕</button>
+      <div id="mobile-command-error" role="status" aria-live="polite"></div>
+    </div>
     <div id="selinfo"></div>
     <div id="cmdwrap">
       <div id="cmdtabs">

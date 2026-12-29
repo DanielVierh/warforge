@@ -81,6 +81,7 @@ class TouchController {
   }
 
   refresh() {
+    this.ui.$('touchbar').classList.toggle('mode-active', !!this.ui.placing || !!this.ui.cmd);
     this.ui.$('touch-select').setAttribute('aria-pressed', String(this.selectionMode));
     this.ui.$('touch-clear').classList.toggle('hidden', !this.ui.sel.length);
     this.ui.$('touch-map').setAttribute('aria-pressed', String(!this.ui.$('leftpanel').classList.contains('mobile-closed')));

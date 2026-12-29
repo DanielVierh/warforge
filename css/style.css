@@ -66,6 +66,7 @@ button { font-family: inherit; color: var(--txt); cursor: pointer; }
 
 #bottompanel { left: var(--lw); right: var(--rw); bottom: 0; height: var(--bh); display: flex; gap: 0;
   background: linear-gradient(#1d261a, #11160f); border-top: 2px solid var(--line); }
+#mobile-command-header, #mobile-command-backdrop { display: none; }
 #selinfo { width: 300px; padding: 8px 10px; border-right: 2px solid var(--line); overflow: hidden; flex: none; }
 #selinfo .head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 #selinfo img { width: 52px; height: 52px; background: #0006; border: 1px solid var(--line); border-radius: 4px; }
@@ -171,6 +172,11 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 .slot small { color: var(--dim); display: block; }
 
 /* Forschung */
+.tech-panel { display: flex; flex-direction: column; overflow: hidden; }
+.tech-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tech-header h2 { flex: 1; margin: 0 0 10px; }
+.tech-close, #mobile-command-close { flex: none; width: 40px; height: 40px; background: #2b3a22; border: 1px solid var(--line); border-radius: 4px; font-size: 20px; }
+.tech-content { min-height: 0; overflow: auto; }
 .techgrid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 10px; min-width: 960px; }
 .techcol h4 { margin: 0 0 6px; text-align: center; color: var(--accent); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
 .tech { background: #1a2316; border: 1px solid #44593a; border-radius: 5px; padding: 7px 8px; margin-bottom: 7px; font-size: 12px; position: relative; }
@@ -198,9 +204,10 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 }
 
 #touchbar { display: none; }
-.touch-ui { --lw: 0px; --rw: 0px; --th: calc(72px + env(safe-area-inset-top, 0px)); --bh: calc(174px + env(safe-area-inset-bottom, 0px)); }
+.touch-ui { --lw: 0px; --rw: 0px; --th: calc(72px + env(safe-area-inset-top, 0px)); --bh: calc(40px + env(safe-area-inset-bottom, 0px)); }
 canvas#game, #minimap { touch-action: none; }
 .touch-ui button { touch-action: manipulation; }
+.touch-ui #tooltip { display: none !important; }
 .touch-ui #topbar {
   height: var(--th); padding: env(safe-area-inset-top, 0px) max(4px, env(safe-area-inset-right, 0px)) 3px max(4px, env(safe-area-inset-left, 0px));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(30px, 1fr)); gap: 2px;
@@ -224,21 +231,31 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui #touchbar {
   display: flex; align-items: center; gap: 4px; overflow-x: auto; white-space: nowrap;
   left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
-  bottom: calc(var(--bh) - 40px); height: 40px; padding: 2px 4px;
+  bottom: env(safe-area-inset-bottom, 0px); height: 40px; padding: 2px 4px;
   background: rgba(17, 22, 15, .94); border-top: 1px solid var(--line);
 }
 .touch-ui #touchbar button { flex: none; min-height: 34px; padding: 4px 8px; background: #2b3a22; border: 1px solid var(--line); border-radius: 4px; }
 .touch-ui #touchbar button:disabled { opacity: .45; }
 .touch-ui #touchbar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.touch-ui #touchbar.mode-active #touch-actions, .touch-ui #touchbar.mode-active #touch-select,
+.touch-ui #touchbar.mode-active #touch-clear, .touch-ui #touchbar.mode-active #touch-map,
+.touch-ui #touchbar.mode-active #touch-status, .touch-ui #touchbar.mode-active #touch-protection { display: none; }
 .touch-ui #touch-protection { color: var(--accent); font-variant-numeric: tabular-nums; }
+.touch-ui #mobile-command-backdrop:not(.hidden) { display: block; inset: 0; z-index: 9; background: rgba(0, 0, 0, .6); }
 .touch-ui #bottompanel {
-  left: 0; right: 0; bottom: 0; height: calc(var(--bh) - 40px);
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  display: none; z-index: 10; left: 50%; right: auto; top: 50%; bottom: auto;
+  transform: translate(-50%, -50%); width: min(94vw, 760px); height: min(78vh, 600px);
+  border: 2px solid var(--line); border-radius: 8px; overflow: hidden;
 }
-.touch-ui #selinfo { width: clamp(95px, 26vw, 180px); padding: 4px; overflow-y: auto; }
+.touch-ui #bottompanel.mobile-open { display: grid; grid-template-columns: minmax(95px, 26%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.touch-ui #mobile-command-header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); }
+.touch-ui #mobile-command-error { width: 100%; color: #ff8a73; }
+.touch-ui #mobile-command-error:empty { display: none; }
+.touch-ui #selinfo { width: auto; min-width: 0; padding: 4px; overflow-y: auto; }
 .touch-ui #selinfo img { width: 32px; height: 32px; }
 .touch-ui #selinfo h3 { font-size: 12px; }
 .touch-ui #selinfo .stats { grid-template-columns: 1fr; }
+.touch-ui #cmdwrap { min-height: 0; }
 .touch-ui #cmdtabs { padding: 2px 3px 0; }
 .touch-ui #cmdtabs button { flex: 1; padding: 5px 2px; font-size: 11px; }
 .touch-ui #cmdcard { padding: 3px; gap: 3px; }
@@ -258,7 +275,7 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui .techgrid { min-width: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .touch-ui .btn, .touch-ui .opt { min-height: 40px; }
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch-ui { --th: calc(38px + env(safe-area-inset-top, 0px)); --bh: calc(128px + env(safe-area-inset-bottom, 0px)); }
+  .touch-ui { --th: calc(38px + env(safe-area-inset-top, 0px)); }
   .touch-ui #topbar { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: 1fr; }
   .touch-ui #topbar .res b { font-size: 11px; }
   .touch-ui #topbar .res small { font-size: 8px; }

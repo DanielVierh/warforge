@@ -34,6 +34,7 @@ class Element {
   }
   addEventListener(name, fn) { this.handlers[name] = fn; }
   setAttribute(name, value) { this[name] = value; }
+  removeAttribute(name) { delete this[name]; }
   setPointerCapture(id) { this.captured = id; }
   hasPointerCapture(id) { return this.captured === id; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 200, height: 200 }; }
@@ -75,6 +76,53 @@ function tap(touch, x, y) {
   touch.down(event(1, x, y));
   touch.up(event(1, x, y));
 }
+
+test('mobile command menu closes for valid construction but stays open on errors', () => {
+  const { game, ui, $ } = harness();
+  ui.updateSelInfo = () => {};
+  ui.updateCmdCard = () => {};
+  ui.setMobileMenu(true);
+  assert.equal($('bottompanel').classList.contains('mobile-open'), true);
+  assert.equal($('touch-actions')['aria-expanded'], 'true');
+  game.players[0].res.metal = 0;
+  ui.startPlacing('power');
+  assert.equal(ui.lastError, 'Nicht genug Ressourcen');
+  assert.equal($('bottompanel').classList.contains('mobile-open'), true);
+  game.players[0].res.metal = 1000;
+  ui.startPlacing('power');
+  assert.equal(ui.placing.type, 'power');
+  assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+  assert.equal($('mobile-command-backdrop').classList.contains('hidden'), true);
+  assert.equal($('touch-actions')['aria-expanded'], 'false');
+});
+
+test('research refresh keeps its close control and scroll position', () => {
+  const { ui, $ } = harness();
+  const content = {
+    scrollTop: 65, scrollLeft: 12,
+    set innerHTML(value) { this.html = value; this.scrollTop = 0; this.scrollLeft = 0; },
+    get innerHTML() { return this.html; }
+  };
+  let markup = '';
+  const scr = {
+    classList: $('screen').classList,
+    set innerHTML(value) { markup = value; },
+    querySelector(selector) { return selector === '.tech-panel' ? (markup ? {} : null) : content; }
+  };
+  const originalGet = ui.$;
+  ui.$ = id => id === 'scr-tech' ? scr : originalGet(id);
+  ui.renderTech();
+  assert.match(markup, /data-act="techclose" aria-label="Forschung schließen"/);
+  assert.match(content.innerHTML, /techgrid/);
+  ui.renderTech();
+  assert.equal(content.scrollTop, 65);
+  assert.equal(content.scrollLeft, 12);
+  ui.techOpen = true;
+  scr.classList.add('show');
+  ui.act('techclose');
+  assert.equal(ui.techOpen, false);
+  assert.equal(scr.classList.contains('show'), false);
+});
 
 test('touch selects units and issues existing movement and attack commands', () => {
   const { game, ui, touch } = harness();
@@ -154,6 +202,7 @@ test('pan, pinch midpoint and cancelled gestures never produce accidental comman
 test('touch construction requires confirmation and rejects invalid positions', () => {
   const { game, ui, touch, $ } = harness();
   ui.startPlacing('power');
+  assert.equal($('touchbar').classList.contains('mode-active'), true);
   const count = () => game.buildings.filter(b => b.owner === 0 && b.type === 'power').length;
   $('touch-confirm').onclick();
   assert.equal(count(), 0);
@@ -171,6 +220,7 @@ test('touch construction requires confirmation and rejects invalid positions', (
   $('touch-confirm').onclick();
   assert.equal(count(), 1);
   assert.equal(ui.placing, null);
+  assert.equal($('touchbar').classList.contains('mode-active'), false);
 });
 
 test('touch minimap navigation and graphics adaptation preserve the simulation', () => {

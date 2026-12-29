@@ -1406,3 +1406,11 @@ WARFORGE soll sich auf Smartphones und Tablets wie ein professionelles Echtzeits
 Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
 
 **Beginne zunächst ausschließlich mit der Analyse des bestehenden Projekts und erstelle einen konkreten technischen Umsetzungsplan. Implementiere noch keine umfangreichen Änderungen, bevor die Analyse abgeschlossen ist.**
+
+## Update 6
+
+**Mobile**
+
+- das Popup info fenster bei mobile entfernen
+- Baumenüs als Modal, welche über einen button aufgerufen werden anstatt unten alles immer anzuzeigen
+- Man kommt nicht aus dem forschungsmenü raus. Ein x oben rechts am fenster hinzufügen

@@ -1032,3 +1032,7 @@ Aktualisiere DEVELOPMENT_STATUS.md.
 Beginne mit einer Analyse des vorhandenen Projekts und implementiere anschließend Phase 1.
 
 Liefere nach Abschluss jeder Phase eine Zusammenfassung der Änderungen und der Testergebnisse.
+
+## Update 4
+
+Es soll im Konfigurationsmodus Optionen geben, um eine zeit einzustellen, bei der man am Anfang nicht angegriffen werden kann. Es soll 4 Optionen geben. 1 = Sofort 2 = 10 Minuten 3 = 20 Minuten 4 = 30 Minuten.

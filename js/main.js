@@ -55,6 +55,7 @@ class App {
     const g = new Game(cfg);
     this.attach(g);
     this.ui.addMessage('Willkommen, Kommandant! Baue Kraftwerk und Minen, dann Kaserne.', 'info');
+    if (g.protectionRemaining() > 0) this.ui.addMessage('Schutzzeit: ' + fmtTime(g.protectionRemaining()), 'info');
     if (cfg.mode === 'survival') this.ui.addMessage('Erste Welle in ' + Math.round(g.wave.next) + ' Sekunden.', 'danger');
     if (cfg.mode === 'campaign') this.ui.banner(g.mission.name, 'Missionsziele oben links');
   }

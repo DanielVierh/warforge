@@ -57,7 +57,7 @@ class Game {
     this.econT = 0; this.objT = 0;
     this.over = false; this.result = null; this.speedMul = 1;
     this.lastAlert = -99; this.alertPos = null; this.combatLevel = 0;
-    this.wave = { n: 0, next: 75, alive: 0 };
+    this.wave = { n: 0, next: 75 + (cfg.protection || 0), alive: 0 };
     this.players = [];
     this.setupPlayers();
   }
@@ -121,6 +121,8 @@ class Game {
 
   hostile(a, b) { return a !== b; }
   playerOf(id) { return this.players[id]; }
+  protectionRemaining() { return Math.max(0, (this.cfg.protection || 0) - this.time); }
+  canAttack(attacker, target) { return target !== 0 || attacker === 0 || this.protectionRemaining() <= 0; }
 
   /* ---------- Entitäten ---------- */
   spawnUnit(type, owner, x, y) {
@@ -446,7 +448,7 @@ class Game {
   }
 
   damage(target, amount, wtype, attacker) {
-    if (target.dead) return;
+    if (target.dead || (attacker && !this.canAttack(attacker.owner, target.owner))) return;
     const cls = target.kind === 'building' ? 'bld' : target.cls;
     const mult = DMG[wtype][cls];
     const dmg = Math.max(1, amount * mult * (1 - this.armorOf(target)));
@@ -621,6 +623,7 @@ class Game {
   orderAttack(units, target) {
     for (const u of units) {
       if (u.dead || u.inside) continue;
+      if (!this.canAttack(u.owner, target.owner)) continue;
       if (!weaponOf(u.def) || !this.canTarget(u, target)) { this.orderMove([u], target.x, target.y); continue; }
       u.order = 'attack'; u.target = target; u.auto = false; u.amGoal = null; u.h = null; u.path = null; u.hold = false;
     }
@@ -718,7 +721,9 @@ class Game {
   /* ---------- Hauptupdate ---------- */
   update(dt) {
     if (this.over) { this.updateParticles(dt); return; }
+    const protectedBefore = this.protectionRemaining() > 0;
     this.time += dt;
+    if (protectedBefore && this.protectionRemaining() === 0) this.hooks.notify('Schutzzeit beendet!', 'info');
     this.combatLevel = Math.max(0, this.combatLevel - dt * 0.05);
     this.rebuildHash();
     this.econT -= dt;
@@ -903,7 +908,7 @@ class Game {
   canTarget(src, target) {
     const w = weaponOf(src.def);
     const cls = target.kind === 'building' ? 'bld' : target.cls;
-    return !!w && (w.targets ? w.targets.includes(cls) : cls !== 'air');
+    return !!w && this.canAttack(src.owner, target.owner) && (w.targets ? w.targets.includes(cls) : cls !== 'air');
   }
 
   findTarget(u, range) {
@@ -1089,7 +1094,7 @@ class Game {
         break;
       }
       case 'attackmove': {
-        if (u.target && (u.target.dead || u.target.inside || (u.owner === 0 && !this.visibleTo(0, u.target)))) u.target = null;
+        if (u.target && (u.target.dead || u.target.inside || !this.canTarget(u, u.target) || (u.owner === 0 && !this.visibleTo(0, u.target)))) u.target = null;
         const w = weaponOf(def);
         if (!u.target && u.thinkT <= 0) { u.thinkT = 0.25 + Math.random() * 0.1; u.target = this.findTarget(u, w.range * TS + 1.5 * TS); }
         if (u.target) { u.hadTarget = true; this.combat(u, dt, u.target); }
@@ -1104,7 +1109,7 @@ class Game {
       }
       case 'attack': {
         const t = u.target;
-        if (!t || t.dead || t.inside || (u.owner === 0 && !this.visibleTo(0, t))) {
+        if (!t || t.dead || t.inside || !this.canTarget(u, t) || (u.owner === 0 && !this.visibleTo(0, t))) {
           u.target = null;
           if (u.amGoal) { u.order = 'attackmove'; u.path = null; }
           else if (u.auto && u.home && dist(u.x, u.y, u.home.x, u.home.y) > 2 * TS) { u.order = 'move'; u.goal = u.home; u.pgoal = u.home; u.path = null; this.requestPath(u); u.auto = false; }

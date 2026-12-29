@@ -15,7 +15,7 @@ class UI {
     this.pings = []; this.tab = 'build'; this.cardSig = '';
     this.hudT = 0; this.hist = []; this.histT = 0; this.msgs = [];
     this.lastClick = { t: 0, e: null };
-    this.setup = { mode: 'free', size: 'medium', difficulty: 'medium', resources: 3, enemies: 1, startIndex: 0, seed: 1 };
+    this.setup = { mode: 'free', size: 'medium', difficulty: 'medium', resources: 3, protection: 0, enemies: 1, startIndex: 0, seed: 1 };
     this.techOpen = false;
     this.buildScreens();
     this.bindMenu();
@@ -64,7 +64,8 @@ class UI {
       und zerstöre die gegnerische Kommandozentrale. Energiemangel verlangsamt Produktion, Förderung und Türme.
       Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.
       Auf „Leicht“ produziert die KI Kampfeinheiten mit 30 % geringerer Geschwindigkeit.
-      Die Munitionsfabrik versorgt Artilleriestellungen; Lazarett und Panzerwerkstatt versorgen Einheiten in ihrer Nähe.</div>
+      Die Munitionsfabrik versorgt Artilleriestellungen; Lazarett und Panzerwerkstatt versorgen Einheiten in ihrer Nähe.
+      Eine optionale Schutzzeit schützt deine Einheiten und Gebäude; du darfst selbst angreifen. Im Überlebensmodus beginnen die Wellen danach.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -171,7 +172,7 @@ class UI {
 
   makeCfg() {
     const s = this.setup;
-    return { mode: s.mode, size: s.size, difficulty: s.difficulty, resources: s.resources, enemies: s.mode === 'survival' ? 0 : s.enemies, startIndex: s.startIndex, seed: s.seed };
+    return { mode: s.mode, size: s.size, difficulty: s.difficulty, resources: s.resources, protection: s.protection, enemies: s.mode === 'survival' ? 0 : s.enemies, startIndex: s.startIndex, seed: s.seed };
   }
 
   openSetup(mode) {
@@ -188,6 +189,8 @@ class UI {
       <h3>Kartengröße</h3>${opts('size', [['small', 'Klein 64²'], ['medium', 'Mittel 96²'], ['large', 'Groß 128²']])}
       <h3>Rohstoffvorkommen</h3>${opts('resources', Object.entries(RESOURCE_LEVELS).map(([key, r]) => [+key, r.name]))}
       <div class="dim" style="color:#8b9a7e;margin-top:5px">Beeinflusst Anzahl und Menge der Vorkommen. Sehr viele: unerschöpflich.</div>
+      <h3>Schutzzeit zu Beginn</h3>${opts('protection', [[0, 'Sofort'], [600, '10 Minuten'], [1200, '20 Minuten'], [1800, '30 Minuten']])}
+      <div class="dim" style="color:#8b9a7e;margin-top:5px">Deine Einheiten und Gebäude sind geschützt; eigene Angriffe bleiben möglich.${s.mode === 'survival' ? ' Wellen beginnen nach der Schutzzeit.' : ''}</div>
       ${s.mode === 'free' ? '<h3>Anzahl Gegner</h3>' + opts('enemies', [[1, '1 Gegner'], [2, '2 Gegner'], [3, '3 Gegner']]) : '<h3>Modus</h3><div class="dim" style="color:#8b9a7e;max-width:330px;line-height:1.5">Angriffswellen von den Kartenrändern, jede stärker als die letzte. Überlebe so lange wie möglich!</div>'}
       <h3>Karte</h3><button class="btn small sec" data-act="reroll">🎲 Neue Karte würfeln</button>
       </div><div><h3 style="margin-top:0">Startposition wählen</h3><canvas id="startpick" width="230" height="230"></canvas></div></div>
@@ -843,6 +846,7 @@ class UI {
       row('Infanterie', inf) + row('Fahrzeuge', veh) + row('Sammler', wk.length + (idle ? ' (' + idle + ' untätig)' : '')) +
       row('Energie', p.powerCons > p.powerProd ? '<span style="color:#e0432c">Mangel</span>' : 'ausreichend') +
       row('Radar', p.radar ? '<span style="color:#46d65a">aktiv</span>' : 'inaktiv') +
+      (g.protectionRemaining() > 0 ? row('Schutzzeit', fmtTime(Math.ceil(g.protectionRemaining()))) : '') +
       ((p.counts.ammo_factory || p.counts.artillery_post || p.ammo) ? row('Munition', p.ammo) : '') +
       row('Forschungen', Object.keys(p.techs).length + '/' + Object.keys(TECHS).length) +
       row('Feindl. Einheiten', g.units.filter(u => u.owner !== 0 && !u.dead && g.visibleTo(0, u)).length + ' sichtbar');

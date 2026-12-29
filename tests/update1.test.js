@@ -122,7 +122,7 @@ test('very hard AI attacks earlier with a smaller ready force than hard AI', () 
     let orders = 0;
     const g = {
       time: 210, units, buildings: [hq, enemy], players: [{ id: 0, alive: true }, p],
-      queryCircle() {}, orderMove() { orders++; }
+      queryCircle() {}, canAttack() { return true; }, orderMove() { orders++; }
     };
     const ai = new AI(g, p, difficulty);
     ai.hq = hq;

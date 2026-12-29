@@ -272,9 +272,10 @@ class AI {
     return this._rally;
   }
 
-  nearestEnemyHQ() {
+  nearestEnemyHQ(attackableOnly = false) {
     let best = null, bd = 1e9;
     for (const q of this.hostiles()) {
+      if (attackableOnly && !this.g.canAttack(this.p.id, q.id)) continue;
       for (const b of this.g.buildings) {
         if (b.owner === q.id && b.type === 'hq' && !b.dead) {
           const d = dist(b.x, b.y, this.hq ? this.hq.x : 0, this.hq ? this.hq.y : 0);
@@ -293,7 +294,7 @@ class AI {
     for (const b of g.buildings) {
       if (b.owner !== p.id || b.dead) continue;
       g.queryCircle(b.x, b.y, 12 * TS, e => {
-        if (e.owner !== p.id && !e.dead && e.kind === 'unit' && !threat) threat = e;
+        if (e.owner !== p.id && !e.dead && e.kind === 'unit' && !threat && g.canAttack(p.id, e.owner)) threat = e;
       });
       if (threat) break;
     }
@@ -332,7 +333,7 @@ class AI {
     const strength = this.strengthOf(ready);
     let need = d.armyMin + this.waveN * d.armyGrow;
     if (d.defenses >= 4) {
-      const tgtHQ = this.nearestEnemyHQ();
+      const tgtHQ = this.nearestEnemyHQ(true);
       if (tgtHQ) {
         const es = this.strengthOf(g.units.filter(u => !u.dead && u.owner === tgtHQ.owner && weaponOf(u.def)));
         need = Math.max(need, Math.min(es * 0.75, need * 2.5));
@@ -345,7 +346,7 @@ class AI {
 
   launchAttack(units) {
     const g = this.g;
-    const tgt = this.nearestEnemyHQ();
+    const tgt = this.nearestEnemyHQ(true);
     if (!tgt) return;
     this.group = units.slice();
     this.groupSize = units.length;
@@ -358,7 +359,7 @@ class AI {
 
   pickTarget(u) {
     let best = null, bd = 1e9;
-    const hostile = new Set(this.hostiles().map(q => q.id));
+    const hostile = new Set(this.hostiles().filter(q => this.g.canAttack(this.p.id, q.id)).map(q => q.id));
     for (const b of this.g.buildings) {
       if (b.dead || !hostile.has(b.owner)) continue;
       const d = dist(u.x, u.y, b.x, b.y) - (b.type === 'hq' ? 400 : 0);

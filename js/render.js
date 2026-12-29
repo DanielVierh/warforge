@@ -193,8 +193,8 @@ const BLD_DRAW = {
     c.strokeStyle = PAL.gold; c.lineWidth = 2; c.setLineDash([8, 6]); c.strokeRect(x + 6, y + 6, w - 12, h - 12); c.setLineDash([]);
     shadowRect(c, x + 8, y + h * 0.3, w * 0.4, h * 0.5, 40);
     // Container-Schuppen
-    box(c, x + w * 0.1, y + h * 0.88, w * 0.3, h * 0.14, 10, '#3e6fa0', '#2c4f75');
-    c.fillStyle = 'rgba(255,255,255,0.18)'; for (let i = 1; i < 6; i++) c.fillRect(x + w * 0.1 + i * w * 0.05, y + h * 0.88 - 9, 1, 10 + h * 0.14);
+    box(c, x + w * 0.64, y + h * 0.22, w * 0.3, h * 0.14, 10, '#3e6fa0', '#2c4f75');
+    c.fillStyle = 'rgba(255,255,255,0.18)'; for (let i = 1; i < 6; i++) c.fillRect(x + w * 0.64 + i * w * 0.05, y + h * 0.22 - 9, 1, 10 + h * 0.14);
     // Förderband
     c.fillStyle = '#17191c'; c.fillRect(x + w * 0.45, y + h * 0.55, w * 0.45, 10);
     c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + w * 0.45, y + h * 0.55, w * 0.45, 1);

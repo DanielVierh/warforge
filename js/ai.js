@@ -60,6 +60,9 @@ class AI {
     if (want('refinery', (c.refinery || 0) < 1)) return;
     if (want('mine', (c.mine || 0) < d.mines)) return;
     if (want('factory', (c.factory || 0) < 1)) return;
+    if (want('airfield', d.expand && (c.airfield || 0) < 1 && p.res.oil > 250, true)) return;
+    const enemyAir = g.units.some(u => !u.dead && u.owner !== p.id && u.cls === 'air');
+    if (want('flak', enemyAir && (c.flak || 0) < 2, true)) return;
     if (want('lab', d.research && (c.lab || 0) < 1)) return;
     const towers = (c.turret_mg || 0) + (c.turret_cannon || 0);
     if (want('turret_cannon', d.defenses > 2 && p.techs.fortify && (c.turret_cannon || 0) < Math.floor(d.defenses / 2), true)) return;
@@ -178,7 +181,7 @@ class AI {
   }
 
   /* ---------- Produktion ---------- */
-  armyUnits() { return this.myUnits().filter(u => weaponOf(u.def) || u.def.heal); }
+  armyUnits() { return this.myUnits().filter(u => (weaponOf(u.def) || u.def.heal) && !(u.cls === 'air' && (u.order === 'return_air' || (u.landed && (u.fuel < u.def.fuel * 0.8 || u.hp < u.maxHp * 0.8 || (u.def.ammo && u.ammo < u.def.ammo)))))); }
 
   enemyComposition() {
     let inf = 0, veh = 0;
@@ -201,14 +204,14 @@ class AI {
     const army = this.armyUnits();
     const my = {};
     for (const u of army) my[u.type] = (my[u.type] || 0) + 1;
-    const queues = g.buildings.filter(b => b.owner === p.id && !b.dead && (b.type === 'barracks' || b.type === 'factory')).flatMap(b => b.queue);
+    const queues = g.buildings.filter(b => b.owner === p.id && !b.dead && (b.type === 'barracks' || b.type === 'factory' || b.type === 'airfield')).flatMap(b => b.queue);
     let armySize = army.length + queues.length;
     let vehicles = army.filter(u => u.cls === 'veh').length + queues.filter(q => UNITS[q.type].cls === 'veh').length;
     const comp = this.enemyComposition();
     const vehRatio = (comp.veh + 0.5) / (comp.inf + comp.veh + 1);
     for (const b of g.buildings) {
       if (b.owner !== p.id || !b.built || b.dead) continue;
-      if (b.type !== 'barracks' && b.type !== 'factory') continue;
+      if (b.type !== 'barracks' && b.type !== 'factory' && b.type !== 'airfield') continue;
       if (!b.rally) b.rally = this.rallyPoint();
       if (b.queue.length >= 2) continue;
       if (this.d.maxArmy && armySize >= this.d.maxArmy) continue;
@@ -220,25 +223,27 @@ class AI {
       const inf = (my.rifle || 0) + (my.mg || 0) + (my.at || 0) + (my.sniper || 0);
       if (b.type === 'barracks') {
         add('rifle', 3); add('mg', 2.2);
+        add('aa_infantry', g.units.some(u => !u.dead && u.owner !== p.id && u.cls === 'air') ? 4 : 0.3);
         add('at', vehRatio > 0.35 ? 4 : 1);
         if (this.d.defenses >= 4) add('sniper', (my.sniper || 0) < 3 ? 1.5 : 0.2);
         add('medic', (my.medic || 0) < Math.floor(inf / 6) ? 3 : 0.1);
-      } else {
+      } else if (b.type === 'factory') {
         const veh = (my.medium || 0) + (my.heavy || 0);
         add('medium', 4); add('heavy', 3);
         add('artillery', (my.artillery || 0) < 3 ? 2 : 0.2);
+        add('aa_vehicle', g.units.some(u => !u.dead && u.owner !== p.id && u.cls === 'air') ? 4 : 0.2);
         add('apc', (my.apc || 0) < 2 ? 0.8 : 0.1);
         if (this.p.id && this.d.defenses < 2) add('jeep', 1);
         else add('jeep', (my.jeep || 0) < 2 ? 0.8 : 0);
         if (veh < 2) opts.forEach(o => { if (o[0] === 'medium') o[1] += 3; });
-      }
+      } else { add('scout_heli', 1); add('attack_heli', 3); add('heavy_heli', 2); add('medic_heli', 0.5); }
       if (!opts.length) continue;
       const total = opts.reduce((a, o) => a + o[1], 0);
       let r = Math.random() * total, pick = opts[0][0];
       for (const o of opts) { r -= o[1]; if (r <= 0) { pick = o[0]; break; } }
       let queued = g.queueUnit(b, pick, 1).ok;
       if (!queued) {
-        const cheap = b.type === 'barracks' ? 'rifle' : 'jeep';
+        const cheap = b.type === 'barracks' ? 'rifle' : b.type === 'airfield' ? 'scout_heli' : 'jeep';
         if (g.unitReqOk(p, cheap).ok && !this.saving) queued = g.queueUnit(b, cheap, 1).ok;
       }
       if (queued) { armySize++; if (b.type === 'factory') vehicles++; }
@@ -319,6 +324,7 @@ class AI {
       } else {
         this.group = grp;
         for (const u of grp) {
+          if (u.cls === 'air' && (u.order === 'return_air' || (u.landed && (u.fuel < u.def.fuel * 0.8 || u.hp < u.maxHp * 0.8 || (u.def.ammo && u.ammo < u.def.ammo))))) continue;
           if (u.order === 'idle' || (u.order === 'move' && !u.path && !u.pathQ)) {
             const tgt = this.pickTarget(u);
             if (tgt) g.orderMove([u], tgt.x, tgt.y, true);

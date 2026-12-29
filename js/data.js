@@ -7,9 +7,9 @@ const POP_CAP = 100;
 
 /* Schadensmultiplikatoren: Waffenart -> Zielklasse (Infanterie, Fahrzeug, Gebäude) */
 const DMG = {
-  bullet: { inf: 1.0, veh: 0.35, bld: 0.25 },
+  bullet: { inf: 1.0, veh: 0.35, bld: 0.25, air: 0.5 },
   mg:     { inf: 1.3, veh: 0.25, bld: 0.2 },
-  ap:     { inf: 0.35, veh: 1.6, bld: 1.0 },
+  ap:     { inf: 0.35, veh: 1.6, bld: 1.0, air: 0.8 },
   shell:  { inf: 0.6, veh: 1.2, bld: 1.3 },
   art:    { inf: 1.3, veh: 1.0, bld: 1.5 },
   sniper: { inf: 2.0, veh: 0.15, bld: 0.1 },
@@ -44,13 +44,13 @@ const BUILDINGS = {
   repair: { name: 'Reparaturstation', w: 3, h: 3, hp: 650, cost: { metal: 200, oil: 0, money: 200 }, time: 18, power: -15, height: 12,
     sight: 6, armor: 0.2, req: ['factory'], desc: 'Repariert Fahrzeuge in der Nähe sowie beschädigte Gebäude der Basis.' },
   airfield: { name: 'Flugplatz', w: 4, h: 4, hp: 1100, cost: { metal: 500, oil: 150, money: 450 }, time: 35, power: -35, height: 18, sight: 8, armor: 0.25, req: ['factory'], prod: 'airfield', slots: 4,
-    desc: 'Vier Stellplätze. Hubschrauberproduktion, Betankung und Reparatur folgen mit dem Luftfahrzeugsystem.' },
+    desc: 'Produziert Hubschrauber. Vier Stellplätze ermöglichen Landung, Betankung und Reparatur.' },
   flak: { name: 'Luftabwehrstellung', w: 2, h: 2, hp: 650, cost: { metal: 220, oil: 40, money: 180 }, time: 18, power: -15, height: 14, sight: 11, armor: 0.25, req: ['barracks'], turret: true,
     w_: { type: 'flak', dmg: 18, cd: 0.5, range: 10, proj: 'bullet', sfx: 'mg', targets: ['air'] },
-    desc: 'Automatische Flugabwehr. Im Militärhauptquartier kann ihr Schaden verbessert werden. Luftziele folgen in einer späteren Phase.' },
+    desc: 'Automatische Flugabwehr. Im Militärhauptquartier kann ihr Schaden verbessert werden.' },
   missile_defense: { name: 'Raketenabwehr', w: 2, h: 2, hp: 700, cost: { metal: 300, oil: 100, money: 280 }, time: 24, power: -25, height: 18, sight: 10, armor: 0.3, req: ['factory'], turret: true,
     w_: { type: 'missile', dmg: 95, cd: 2.2, range: 8, proj: 'rocket', sfx: 'rocket', targets: ['air'] },
-    desc: 'Starke Flugabwehrraketen mit begrenzter Reichweite. Luftziele folgen in einer späteren Phase.' },
+    desc: 'Starke Flugabwehrraketen mit begrenzter Reichweite.' },
   military_hq: { name: 'Militärisches Hauptquartier', w: 3, h: 3, hp: 1200, cost: { metal: 400, oil: 80, money: 400 }, time: 30, power: -25, height: 24, sight: 9, armor: 0.3, req: ['barracks', 'power'],
     desc: 'Erhöht die Produktionsgeschwindigkeit von Kampfeinheiten um 15 % und schaltet militärische Forschung frei.' },
   workshop: { name: 'Panzerwerkstatt', w: 3, h: 3, hp: 800, cost: { metal: 250, oil: 50, money: 250 }, time: 22, power: -20, height: 16, sight: 6, armor: 0.25, req: ['factory'],
@@ -98,13 +98,31 @@ const UNITS = {
     desc: 'Extrem robust und schlagkräftig, aber teuer und langsam.' },
   artillery: { name: 'Artillerie', cls: 'veh', from: 'factory', cost: { metal: 400, oil: 80, money: 250 }, time: 22, hp: 260, speed: 45, armor: 0.1, sight: 8, r: 13, pop: 3, body: 'artillery', turret: true, tech: 'artillery', turn: 2.5,
     w: { type: 'art', dmg: 70, cd: 3.5, range: 15, proj: 'artillery', sfx: 'art', splash: 2.2 },
-    desc: 'Riesige Reichweite und Flächenschaden. Benötigt Sichtkontakt, im Nahkampf wehrlos.' }
+    desc: 'Riesige Reichweite und Flächenschaden. Benötigt Sichtkontakt, im Nahkampf wehrlos.' },
+  scout_heli: { name: 'Aufklärungshubschrauber', cls: 'air', from: 'airfield', cost: { metal: 180, oil: 90, money: 150 }, time: 16, hp: 220, speed: 155, armor: 0.1, sight: 15, r: 12, pop: 2, body: 'helicopter', turn: 5, fuel: 120,
+    w: { type: 'bullet', dmg: 7, cd: 0.4, range: 6, proj: 'bullet', sfx: 'mg', targets: ['inf', 'veh', 'bld', 'air'] },
+    desc: 'Schneller Aufklärer mit großer Sichtweite und leichter Bewaffnung.' },
+  attack_heli: { name: 'Kampfhubschrauber', cls: 'air', from: 'airfield', cost: { metal: 320, oil: 140, money: 260 }, time: 22, hp: 420, speed: 125, armor: 0.25, sight: 10, r: 14, pop: 3, body: 'helicopter', turn: 4, fuel: 120,
+    w: { type: 'bullet', dmg: 18, cd: 0.45, range: 7, proj: 'bullet', sfx: 'mg', targets: ['inf', 'veh', 'bld', 'air'] },
+    secondary: { type: 'ap', dmg: 35, cd: 2.5, range: 7, proj: 'rocket', sfx: 'rocket', targets: ['inf', 'veh', 'bld', 'air'] },
+    desc: 'Kampfhubschrauber mit Bordkanone und Raketen gegen Boden- und Luftziele.' },
+  heavy_heli: { name: 'Schwerer Kampfhubschrauber', cls: 'air', from: 'airfield', cost: { metal: 500, oil: 200, money: 400 }, time: 30, hp: 650, speed: 100, armor: 0.35, sight: 10, r: 16, pop: 4, body: 'helicopter', turn: 3, fuel: 120, ammo: 12,
+    w: { type: 'ap', dmg: 65, cd: 1.8, range: 8, proj: 'rocket', sfx: 'rocket', targets: ['inf', 'veh', 'bld', 'air'] },
+    desc: 'Schwer bewaffneter Panzerjäger. Munition wird am Flugplatz ergänzt.' },
+  medic_heli: { name: 'Sanitätshubschrauber', cls: 'air', from: 'airfield', cost: { metal: 230, oil: 100, money: 200 }, time: 20, hp: 300, speed: 130, armor: 0.1, sight: 9, r: 14, pop: 3, body: 'helicopter', turn: 4, fuel: 120, cap: 3, heal: 15,
+    desc: 'Heilt Infanterie und transportiert bis zu drei Soldaten.' },
+  aa_infantry: { name: 'Flugabwehrsoldat', cls: 'inf', from: 'barracks', cost: { metal: 110, oil: 20, money: 80 }, time: 10, hp: 80, speed: 60, armor: 0, sight: 10, r: 6, pop: 1, body: 'at',
+    w: { type: 'missile', dmg: 32, cd: 1.5, range: 8, proj: 'rocket', sfx: 'rocket', targets: ['air'] },
+    desc: 'Tragbare Raketenabwehr gegen Luftfahrzeuge.' },
+  aa_vehicle: { name: 'Mobile Flugabwehr', cls: 'veh', from: 'factory', cost: { metal: 270, oil: 70, money: 180 }, time: 16, hp: 380, speed: 85, armor: 0.25, sight: 11, r: 13, pop: 2, body: 'apc', turn: 5,
+    w: { type: 'flak', dmg: 16, cd: 0.35, range: 9, proj: 'bullet', sfx: 'mg', targets: ['air'] },
+    desc: 'Mobiles Flugabwehrfahrzeug gegen Luftziele.' }
 };
 const PROD_LISTS = {
   hq: ['worker'],
-  barracks: ['rifle', 'mg', 'at', 'sniper', 'medic'],
-  factory: ['jeep', 'apc', 'medium', 'heavy', 'artillery'],
-  airfield: [],
+  barracks: ['rifle', 'mg', 'at', 'sniper', 'medic', 'aa_infantry'],
+  factory: ['jeep', 'apc', 'medium', 'heavy', 'artillery', 'aa_vehicle'],
+  airfield: ['scout_heli', 'attack_heli', 'heavy_heli', 'medic_heli'],
   ammo_factory: ['shells']
 };
 const AMMO_PRODUCTS = {

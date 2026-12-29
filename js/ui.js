@@ -491,7 +491,7 @@ class UI {
     let best = null, nearest = Infinity;
     for (const u of g.units) {
       if (u.dead || u.inside || (u.owner !== 0 && !g.visibleTo(0, u))) continue;
-      const d = dist(wx, wy, u.x, u.y);
+      const d = dist(wx, wy, u.x, u.y - (u.cls === 'air' && !u.landed ? 9 : 0));
       if (d <= Math.max(radius, u.r + 5) && d < nearest) { best = u; nearest = d; }
     }
     return best || this.pick(wx, wy);
@@ -747,6 +747,15 @@ class UI {
     if (!g.players[0].counts.repair && !g.players[0].counts.workshop) { this.error('Reparaturstation oder Panzerwerkstatt benötigt'); return; }
     g.orderRepair(this.ownUnits()); this.app.audio.play('ui_ok');
   }
+  cmdReturnAir() {
+    const g = this.app.game;
+    let failed = false;
+    for (const u of this.ownUnits().filter(u => u.cls === 'air' && !u.landed)) {
+      if (u.order !== 'return_air' && !g.returnAir(u)) failed = true;
+    }
+    if (failed) this.error('Kein freier Stellplatz auf einem Flugplatz verfügbar');
+    else this.app.audio.play('ui_ok');
+  }
   cmdRetreat() {
     const g = this.app.game, hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq' && !b.dead);
     if (!hq) { this.error('Kommandozentrale benötigt'); return; }
@@ -927,11 +936,12 @@ class UI {
     const g = this.app.game, p = g.players[0];
     const own = g.units.filter(u => u.owner === 0 && !u.dead);
     const inf = own.filter(u => u.cls === 'inf').length, veh = own.filter(u => u.cls === 'veh' && u.type !== 'worker').length;
+    const air = own.filter(u => u.cls === 'air').length;
     const wk = own.filter(u => u.type === 'worker'), idle = wk.filter(u => u.order === 'idle').length;
     const b = g.buildings.filter(x => x.owner === 0 && !x.dead);
     const row = (a, v) => `<div class="bi"><span>${a}</span><b>${v}</b></div>`;
     const html = row('Gebäude', b.filter(x => x.built).length + (b.some(x => !x.built) ? ' (+' + b.filter(x => !x.built).length + ')' : '')) +
-      row('Infanterie', inf) + row('Fahrzeuge', veh) + row('Sammler', wk.length + (idle ? ' (' + idle + ' untätig)' : '')) +
+      row('Infanterie', inf) + row('Fahrzeuge', veh) + row('Luftfahrzeuge', air) + row('Sammler', wk.length + (idle ? ' (' + idle + ' untätig)' : '')) +
       row('Energie', p.powerCons > p.powerProd ? '<span style="color:#e0432c">Mangel</span>' : 'ausreichend') +
       row('Radar', p.radar ? '<span style="color:#46d65a">aktiv</span>' : 'inaktiv') +
       (g.protectionRemaining() > 0 ? row('Schutzzeit', fmtTime(Math.ceil(g.protectionRemaining()))) : '') +
@@ -955,6 +965,11 @@ class UI {
       else if (d.carry) s.push(['Kapazität', Math.round(d.carry * p.mods.eco)]);
       s.push(['Panzerung', arm + ' %']); s.push(['Tempo', d.speed]); s.push(['Sicht', d.sight + ' Felder']);
       if (e.cargo) s.push(['Fracht', e.cargo.length + '/' + d.cap]);
+      if (e.cls === 'air') {
+        s.push(['Treibstoff', Math.ceil(e.fuel / d.fuel * 100) + ' %']);
+        if (d.ammo) s.push(['Munition', Math.floor(e.ammo) + '/' + d.ammo]);
+        s.push(['Status', e.landed ? 'Am Flugplatz' : e.order === 'return_air' ? 'Rückflug' : 'In der Luft']);
+      }
     } else {
       if (w) { s.push(['Schaden', Math.round(w.dmg * (1 + p.mods.dmg)) + ' (' + DMG_NAMES[w.type] + ')']); s.push(['Reichweite', w.range + ' Felder']); }
       s.push(['Panzerung', arm + ' %']);
@@ -962,7 +977,18 @@ class UI {
       if (e.node) s.push(['Vorkommen', e.node.unlimited ? 'Unerschöpflich' : Math.floor(e.node.amount) + ' / ' + e.node.max]);
       if (e.def.node && !e.node) s.push(['Vorkommen', 'keines!']);
       if (w && w.ammo) s.push(['Munition', p.ammo]);
-      if (d.slots) s.push(['Stellplätze', d.slots + ' (noch nicht nutzbar)']);
+      if (d.slots) {
+        const aircraft = g.units.filter(u => !u.dead && u.airfield === e.id);
+        s.push(['Stellplätze', (d.slots - aircraft.length) + '/' + d.slots + ' frei']);
+        if (e.owner === 0) {
+          s.push(['Ölvorrat', Math.floor(p.res.oil)]);
+          if (p.res.oil <= 0 && aircraft.some(u => u.landed && u.fuel < u.def.fuel)) s.push(['Betankung', 'Kein Öl']);
+          for (let i = 0; i < d.slots; i++) {
+            const u = aircraft.find(a => a.airSlot === i);
+            s.push(['Platz ' + (i + 1), u ? u.def.name + ' · ' + (u.landed ? 'Tank ' + Math.ceil(u.fuel / u.def.fuel * 100) + ' %, LP ' + Math.ceil(u.hp / u.maxHp * 100) + ' %' : 'im Rückflug') : 'frei']);
+          }
+        }
+      }
       if (d.healCapacity) s.push(['Behandlung', d.healCapacity + ' gleichzeitig']);
     }
     return s;
@@ -973,7 +999,7 @@ class UI {
     const sel = this.sel;
     let sig;
     if (!sel.length) sig = 'none:' + this.app.touchMode;
-    else if (sel.length === 1) { const e = sel[0]; sig = e.id + ':' + Math.floor(e.hp) + ':' + (e.cargo ? e.cargo.length : '') + ':' + (e.node ? Math.floor(e.node.amount / 10) : '') + ':' + (e.def.w_ && e.def.w_.ammo ? this.app.game.players[e.owner].ammo : '') + e.built; }
+    else if (sel.length === 1) { const e = sel[0]; sig = e.id + ':' + Math.floor(e.hp) + ':' + (e.cargo ? e.cargo.length : '') + ':' + (e.node ? Math.floor(e.node.amount / 10) : '') + ':' + (e.def.w_ && e.def.w_.ammo ? this.app.game.players[e.owner].ammo : '') + ':' + (e.cls === 'air' ? Math.floor(e.fuel) + ':' + Math.floor(e.ammo) + ':' + e.landed + ':' + e.order : '') + ':' + (e.def.slots ? Math.floor(this.app.game.players[e.owner].res.oil) + ':' + this.app.game.units.filter(u => !u.dead && u.airfield === e.id).map(u => [u.id, u.airSlot, u.landed, Math.floor(u.fuel), Math.floor(u.hp)].join(',')).join(';') : '') + e.built; }
     else sig = sel.map(e => e.id + ':' + Math.floor(e.hp / e.maxHp * 10)).join(',');
     if (sig === this.sigSel) return;
     this.sigSel = sig;
@@ -983,7 +1009,7 @@ class UI {
       const f = clamp(e.hp / e.maxHp, 0, 1);
       const col = f > 0.6 ? '#46d65a' : f > 0.3 ? '#e8c32a' : '#e0432c';
       const own = e.owner === 0 ? '' : ' <span style="color:#ff7a66">(Feind)</span>';
-      el.innerHTML = `<div class="head"><img src="${r.iconFor(e.kind === 'building' ? 'b' : 'u', e.type)}"><div><h3>${e.def.name}${own}</h3><div class="sub">${e.kind === 'building' ? (e.built ? 'Gebäude' : 'Im Bau ' + Math.floor(e.progress * 100) + ' %') : (e.cls === 'inf' ? 'Infanterie' : 'Fahrzeug')}</div></div></div>
+      el.innerHTML = `<div class="head"><img src="${r.iconFor(e.kind === 'building' ? 'b' : 'u', e.type)}"><div><h3>${e.def.name}${own}</h3><div class="sub">${e.kind === 'building' ? (e.built ? 'Gebäude' : 'Im Bau ' + Math.floor(e.progress * 100) + ' %') : (e.cls === 'inf' ? 'Infanterie' : e.cls === 'air' ? 'Luftfahrzeug' : 'Fahrzeug')}</div></div></div>
         <div class="hp"><i style="width:${f * 100}%;background:${col}"></i></div><div class="sub" style="text-align:right;margin-top:-2px">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)} LP</div>
         <div class="stats">${this.unitStats(e).map(s => `<span>${s[0]}: <b>${s[1]}</b></span>`).join('')}</div>`;
     } else {
@@ -1091,7 +1117,7 @@ class UI {
           };
         }
         const info = document.createElement('div'); info.className = 'empty'; info.style.padding = '6px';
-        info.textContent = sel0.type === 'airfield' ? 'Hubschrauberproduktion und Stellplatzverwaltung folgen in einer späteren Phase.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : this.app.touchMode ? 'Gelände antippen setzt den Sammelpunkt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
+        info.textContent = sel0.type === 'airfield' ? 'Hubschrauber starten auf freien Stellplätzen. Betankung verbraucht Öl; bei voller Belegung wartet die Produktion.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : this.app.touchMode ? 'Gelände antippen setzt den Sammelpunkt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
         card.appendChild(info);
       } else {
         const list = g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0);
@@ -1118,6 +1144,7 @@ class UI {
           b.dataset.tip = 'Einheiten bleiben stehen und feuern nur innerhalb ihrer Reichweite.';
         }
         if (own.some(u => u.cargo)) { b = mk('wide', null, 'Entladen', '', { hk: 'E' }); b.onclick = () => this.cmdUnload(); }
+        if (own.some(u => u.cls === 'air')) { b = mk('wide', null, 'Zum Flugplatz', ''); b.onclick = () => this.cmdReturnAir(); }
         if (this.app.touchMode) { b = mk('wide', null, 'Rückzug', ''); b.onclick = () => this.cmdRetreat(); }
         if (own.some(u => u.cls === 'veh')) { b = mk('wide ' + (p.counts.repair || p.counts.workshop ? '' : 'locked'), null, 'Reparieren', '', { hk: 'R' }); b.onclick = () => this.cmdRepair(); b.dataset.tip = 'Fahrzeuge fahren zur nächsten Reparaturstation oder Panzerwerkstatt.'; }
         if (own.some(u => u.type === 'worker')) {

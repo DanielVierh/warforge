@@ -554,6 +554,28 @@ function soldier(c, o, k) {
   if (k.cross) { c.fillStyle = '#d63a3a'; c.fillRect(0.2, -0.5, 3.4, 1); c.fillRect(1.4, -1.7, 1, 3.4); }
 }
 const UNIT_DRAW = {
+  helicopter(c, o) {
+    const medic = o.type === 'medic_heli', heavy = o.type === 'heavy_heli';
+    const body = medic ? '#cbd3ca' : heavy ? '#505d3d' : '#687b4b';
+    c.fillStyle = '#303630'; c.fillRect(-28, -2, 22, 4);
+    c.fillStyle = body; c.fillRect(-31, -8, 5, 16);
+    c.fillStyle = body; c.beginPath(); c.ellipse(0, 0, heavy ? 19 : 16, heavy ? 8 : 7, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#202721'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#6ab5d0'; c.beginPath(); c.ellipse(10, 0, 5, 5, 0, 0, TAU); c.fill();
+    c.fillStyle = o.team; c.fillRect(-8, -5, 5, 10);
+    c.strokeStyle = '#202721'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-12, -9); c.lineTo(13, -9); c.moveTo(-12, 9); c.lineTo(13, 9); c.stroke();
+    if (medic) {
+      c.fillStyle = '#df3939'; c.fillRect(-4, -1.5, 7, 3); c.fillRect(-2, -3.5, 3, 7);
+    } else {
+      c.fillStyle = '#303630'; c.fillRect(-4, -12, 10, 3); c.fillRect(-4, 9, 10, 3);
+    }
+    c.save(); c.rotate((o.anim || 0) * 2);
+    c.strokeStyle = 'rgba(25,30,27,0.65)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-23, 0); c.lineTo(23, 0); c.moveTo(0, -23); c.lineTo(0, 23); c.stroke();
+    c.restore();
+    c.fillStyle = '#d9dfd7'; c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill();
+  },
   rifle(c, o) {
     soldier(c, o, { body: '#5b6b3d', helmet: '#4a5a32', pack: '#3c4a2a', weapon(c, o) {
       const r = o.recoil * 2;
@@ -1040,7 +1062,7 @@ class Renderer {
       if (u.owner !== 0 && seeTile(u.x, u.y) !== 2) continue;
       units.push(u);
     }
-    units.sort((a, b) => a.y - b.y);
+    units.sort((a, b) => (a.cls === 'air' ? 1 : 0) - (b.cls === 'air' ? 1 : 0) || a.y - b.y);
     const sel = o.selSet;
     for (const u of units) this.drawUnitEntity(c, u, now, sel && sel.has(u));
     // Projektile
@@ -1207,8 +1229,9 @@ class Renderer {
       c.beginPath(); c.ellipse(u.x, u.y + 2, def.r + 5, (def.r + 5) * 0.75, 0, 0, TAU); c.stroke();
     }
     c.save();
-    c.translate(u.x, u.y); c.rotate(u.angle);
-    const o = { team, anim: u.anim, moving: u.moving, recoil: u.recoil, tdiff: def.turret ? angDiff(u.angle, u.tAngle) : 0 };
+    c.translate(u.x, u.y - (u.cls === 'air' && !u.landed ? 9 : 0)); c.rotate(u.angle);
+    if (u.cls === 'air' && !u.landed) c.scale(1.08, 1.08);
+    const o = { team, type: u.type, anim: u.anim, moving: u.moving, recoil: u.recoil, tdiff: def.turret ? angDiff(u.angle, u.tAngle) : 0 };
     if (u.type === 'worker') { o.gather = u.order === 'harvest' && u.h && u.h.phase === 'gather'; o.carry = u.h ? u.h.carry : 0; o.carryType = u.h ? u.h.type : ''; }
     if (u.cargo) o.cargo = u.cargo.length;
     if (u.cls === 'veh') { /* Fahrzeug-Sprites zeigen nach rechts */ }
@@ -1218,6 +1241,10 @@ class Renderer {
     if (selected || u.hp < u.maxHp) {
       const bw = def.r * 2 + 8, bx = u.x - bw / 2, by = u.y - def.r - 12;
       hpBar(c, bx, by, bw, 3, clamp(u.hp / u.maxHp, 0, 1));
+      if (u.cls === 'air' && selected) {
+        c.fillStyle = '#101820'; c.fillRect(bx, by - 6, bw, 3);
+        c.fillStyle = '#66c5ff'; c.fillRect(bx, by - 6, bw * clamp(u.fuel / def.fuel, 0, 1), 3);
+      }
     }
     if (u.cargo && u.cargo.length && selected) {
       c.fillStyle = '#fff'; c.font = '10px sans-serif'; c.textAlign = 'center'; c.fillText(u.cargo.length + '/' + def.cap, u.x, u.y + def.r + 14);
@@ -1322,7 +1349,7 @@ class Renderer {
     } else {
       const d = UNITS[type];
       c.translate(28, 28); c.scale(1.5 * (d.cls === 'inf' ? 1.3 : 1), 1.5 * (d.cls === 'inf' ? 1.3 : 1)); c.rotate(-Math.PI / 2 + 0.5);
-      UNIT_DRAW[d.body](c, { team: PLAYER_COLORS[0], anim: 0, moving: false, recoil: 0, tdiff: 0, cargo: 0 });
+      UNIT_DRAW[d.body](c, { team: PLAYER_COLORS[0], type, anim: 0, moving: false, recoil: 0, tdiff: 0, cargo: 0 });
     }
     return (this.iconCache[key] = cv.toDataURL());
   }

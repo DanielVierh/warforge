@@ -15,11 +15,15 @@ class Unit {
     this.angle = Math.random() * TAU; this.tAngle = this.angle;
     this.order = 'idle'; this.goal = null; this.pgoal = null; this.path = null; this.pi = 0; this.pathQ = false;
     this.target = null; this.auto = false; this.home = null; this.amGoal = null;
-    this.cd = 0; this.thinkT = Math.random() * 0.3; this.anim = Math.random() * 10; this.moving = false;
+    this.cd = 0; this.secondaryCd = 0; this.thinkT = Math.random() * 0.3; this.anim = Math.random() * 10; this.moving = false;
     this.inside = null; this.cargo = d.cap ? [] : null; this.h = null;
     this.flash = 0; this.recoil = 0; this.dead = false; this.doom = -1;
     this.stallT = 0; this.stall = 0; this.lastX = x; this.lastY = y; this.blockT = 0; this.repathT = 0;
     this.smokeT = 0; this.lastHit = -99; this._q = 0; this.hold = false;
+    if (d.cls === 'air') {
+      this.fuel = d.fuel; this.ammo = d.ammo || 0;
+      this.airfield = null; this.airSlot = null; this.landed = false; this.lowFuelWarned = false;
+    }
   }
 }
 
@@ -127,7 +131,7 @@ class Game {
   /* ---------- Entitäten ---------- */
   spawnUnit(type, owner, x, y) {
     const u = new Unit(this.nextId++, type, owner, x, y);
-    if (this.map.blockedPx(x, y)) {
+    if (u.cls !== 'air' && this.map.blockedPx(x, y)) {
       const f = this.map.nearestFree(Math.floor(x / TS), Math.floor(y / TS), 6);
       if (f) { u.x = (f.x + 0.5) * TS; u.y = (f.y + 0.5) * TS; }
     }
@@ -203,7 +207,7 @@ class Game {
     let best = null, bd = 1e9;
     for (const u of this.units) {
       if (u.dead || u.inside) continue;
-      const d = dist(u.x, u.y, x, y);
+      const d = dist(u.x, u.y - (u.cls === 'air' && !u.landed ? 9 : 0), x, y);
       if (d < u.r + 5 && d < bd) { bd = d; best = u; }
     }
     if (best) return best;
@@ -377,6 +381,12 @@ class Game {
 
   removeBuilding(b) {
     b.dead = true;
+    if (b.type === 'airfield') for (const u of this.units) {
+      if (u.cls === 'air' && u.airfield === b.id) {
+        u.airfield = null; u.airSlot = null; u.landed = false;
+        if (u.order === 'return_air') u.order = 'idle';
+      }
+    }
     this.map.setOcc(b.tx, b.ty, b.w, b.h, -1);
     if (b.node && b.node.building === b) b.node.building = null;
     if (b.owner === 0 && this.onRemoved) this.onRemoved(b);
@@ -481,10 +491,19 @@ class Game {
     }
     if (e.kind === 'unit') {
       if (e.cargo && e.cargo.length) {
-        for (const c of e.cargo) { c.inside = null; c.hp = Math.max(1, c.hp * 0.5); c.x = e.x + (Math.random() - 0.5) * 30; c.y = e.y + (Math.random() - 0.5) * 30; c.order = 'idle'; }
+        const safe = e.cls === 'air' ? this.map.nearestFree(Math.floor(e.x / TS), Math.floor(e.y / TS), 4) : null;
+        for (const c of e.cargo) {
+          c.inside = null;
+          if (e.cls === 'air' && !safe) { this.kill(c, killer); continue; }
+          c.hp = Math.max(1, c.hp * 0.5);
+          c.x = safe ? (safe.x + 0.5) * TS : e.x + (Math.random() - 0.5) * 30;
+          c.y = safe ? (safe.y + 0.5) * TS : e.y + (Math.random() - 0.5) * 30;
+          c.order = 'idle';
+        }
+        if (e.cls === 'air' && !safe && e.owner === 0) this.hooks.notify('Besatzung verloren: kein sicherer Boden am Absturzort.', 'danger', e.x, e.y);
         e.cargo = [];
       }
-      if (e.cls === 'veh') { this.fxExplosion(e.x, e.y, 1 + e.r / 14); this.addDecal(e.x, e.y, 'wreck', e.angle, e.type); this.hooks.sfx('explode', e.x, e.y); }
+      if (e.cls === 'veh' || e.cls === 'air') { this.fxExplosion(e.x, e.y, 1 + e.r / 14); this.addDecal(e.x, e.y, 'wreck', e.angle, e.type); this.hooks.sfx('explode', e.x, e.y); }
       else { this.fxBlood(e.x, e.y); this.hooks.sfx('die', e.x, e.y); this.addDecal(e.x, e.y, 'body', e.angle, e.type); }
     } else {
       this.removeBuilding(e);
@@ -561,6 +580,13 @@ class Game {
 
   /* ---------- Pfade & Befehle ---------- */
   requestPath(u) {
+    if (u.cls === 'air') {
+      if (u.pgoal) {
+        u.path = [{ x: clamp(u.pgoal.x, 1, this.W * TS - 1), y: clamp(u.pgoal.y, 1, this.H * TS - 1) }];
+        u.pathGoal = u.path[0]; u.pi = 0;
+      }
+      return;
+    }
     if (u.pathQ) return;
     u.pathQ = true; this.pathQueue.push(u);
   }
@@ -582,6 +608,7 @@ class Game {
   }
 
   stopUnit(u) {
+    if (u.cls === 'air' && !u.landed) this.launchAir(u);
     u.order = 'idle'; u.path = null; u.target = null; u.goal = null; u.amGoal = null; u.auto = false; u.h = null; u.moving = false;
     u.hold = false;
   }
@@ -612,7 +639,8 @@ class Game {
     pts.sort((a, b) => proj(b) - proj(a));
     list.sort((a, b) => proj({ x: b.x, y: b.y }) - proj({ x: a.x, y: a.y }));
     list.forEach((u, i) => {
-      const pt = pts[i];
+      const pt = u.cls === 'air' ? { x: clamp(x + (i % 3 - Math.min(list.length - 1, 2) / 2) * 26, 1, this.W * TS - 1), y: clamp(y + Math.floor(i / 3) * 26, 1, this.H * TS - 1) } : pts[i];
+      if (u.cls === 'air') this.launchAir(u);
       u.order = (attackMove && weaponOf(u.def)) ? 'attackmove' : 'move';
       u.goal = { x: pt.x, y: pt.y }; u.pgoal = u.goal; u.amGoal = attackMove ? u.goal : null;
       u.target = null; u.auto = false; u.h = null; u.path = null; u.hold = false; u.stall = 0;
@@ -625,6 +653,7 @@ class Game {
       if (u.dead || u.inside) continue;
       if (!this.canAttack(u.owner, target.owner)) continue;
       if (!weaponOf(u.def) || !this.canTarget(u, target)) { this.orderMove([u], target.x, target.y); continue; }
+      if (u.cls === 'air') this.launchAir(u);
       u.order = 'attack'; u.target = target; u.auto = false; u.amGoal = null; u.h = null; u.path = null; u.hold = false;
     }
   }
@@ -654,12 +683,15 @@ class Game {
         if (!this.map.blocked(cx + dx, cy + dy)) free.push({ x: (cx + dx + 0.5) * TS, y: (cy + dy + 0.5) * TS });
       }
     }
+    const remaining = [];
     apc.cargo.forEach((c, i) => {
-      const f = free[i % Math.max(1, free.length)] || { x: apc.x, y: apc.y };
+      const f = free[i];
+      if (!f) { remaining.push(c); return; }
       c.inside = null; c.x = f.x; c.y = f.y; c.order = 'idle'; c.path = null;
     });
-    apc.cargo = [];
-    this.hooks.sfx('ui_ok');
+    apc.cargo = remaining;
+    if (remaining.length && apc.owner === 0) this.hooks.notify('Nicht genügend freier Boden zum Aussteigen.', 'danger', apc.x, apc.y);
+    if (free.length) this.hooks.sfx('ui_ok');
   }
 
   orderRepair(units) {
@@ -695,7 +727,7 @@ class Game {
     if (hit && hit.kind && hit.owner !== mine) {
       this.orderAttack(units, hit); this.addMarker(hit.x, hit.y, 'attack'); return 'attack';
     }
-    if (hit && hit.kind === 'unit' && hit.owner === mine && hit.type === 'apc' && units.some(u => u.cls === 'inf')) {
+    if (hit && hit.kind === 'unit' && hit.owner === mine && hit.cargo && units.some(u => u.cls === 'inf')) {
       this.orderBoard(units.filter(u => u.cls === 'inf'), hit);
       this.orderMove(units.filter(u => u.cls !== 'inf'), wx, wy);
       this.addMarker(hit.x, hit.y, 'move'); return 'board';
@@ -798,6 +830,38 @@ class Game {
 
   rallyDefault(b) {}
 
+  airSlotPosition(b, slot) {
+    return { x: (b.tx + b.w * (0.25 + slot % 2 * 0.5)) * TS,
+      y: (b.ty + b.h * (0.38 + Math.floor(slot / 2) * 0.4)) * TS };
+  }
+
+  freeAirSlot(b) {
+    for (let i = 0; i < b.def.slots; i++) {
+      if (!this.units.some(u => !u.dead && u.cls === 'air' && u.airfield === b.id && u.airSlot === i)) return i;
+    }
+    return -1;
+  }
+
+  launchAir(u) {
+    u.landed = false; u.airfield = null; u.airSlot = null;
+  }
+
+  returnAir(u, preferred) {
+    if (u.order === 'return_air' && u.airfield != null) return true;
+    const fields = this.buildings.filter(b => b.type === 'airfield' && b.owner === u.owner && b.built && !b.dead);
+    fields.sort((a, b) => (a === preferred ? -1 : b === preferred ? 1 : dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y)));
+    for (const b of fields) {
+      const slot = this.freeAirSlot(b);
+      if (slot < 0) continue;
+      u.airfield = b.id; u.airSlot = slot; u.landed = false;
+      u.order = 'return_air'; u.target = null; u.auto = false; u.hold = false;
+      u.goal = this.airSlotPosition(b, slot); u.pgoal = u.goal;
+      this.requestPath(u);
+      return true;
+    }
+    return false;
+  }
+
   updateProduction(b, p, dt) {
     if (!b.queue.length) return;
     const q = b.queue[0], d = productDef(q.type);
@@ -811,13 +875,15 @@ class Game {
         if (b.owner === 0) this.hooks.sfx('unit_ready', b.x, b.y);
         return;
       }
-      const pos = this.findSpawn(b);
+      const slot = b.type === 'airfield' ? this.freeAirSlot(b) : -1;
+      const pos = b.type === 'airfield' ? (slot < 0 ? null : this.airSlotPosition(b, slot)) : this.findSpawn(b);
       if (!pos) { q.t = d.time * p.mods.prod; return; }
       b.queue.shift();
       const u = this.spawnUnit(q.type, b.owner, pos.x, pos.y);
+      if (u.cls === 'air') { u.airfield = b.id; u.airSlot = slot; u.landed = true; }
       p.stats.trained[q.type] = (p.stats.trained[q.type] || 0) + 1;
       if (b.owner === 0) this.hooks.sfx('unit_ready', b.x, b.y);
-      if (b.rally) {
+      if (b.rally && u.cls !== 'air') {
         if (u.type === 'worker' && b.rally.node >= 0 && b.rally.node != null) this.orderHarvest([u], this.map.nodes[b.rally.node]);
         else this.orderMove([u], b.rally.x, b.rally.y);
       } else if (u.type === 'worker' && !p.ai) {
@@ -933,7 +999,7 @@ class Game {
 
   fireWeapon(src, t, w) {
     const p = this.players[src.owner];
-    const dmg = w.dmg * (1 + p.mods.dmg) * (w.targets && w.targets.includes('air') && p.techs.air_defense ? 1.25 : 1);
+    const dmg = w.dmg * (1 + p.mods.dmg) * ((src.type === 'flak' || src.type === 'missile_defense') && p.techs.air_defense ? 1.25 : 1);
     const a = Math.atan2(t.y - src.y, t.x - src.x);
     const off = (src.kind === 'unit' ? src.r : src.r * 0.6) + 4;
     const mx = src.x + Math.cos(a) * off, my = src.y + Math.sin(a) * off;
@@ -966,6 +1032,10 @@ class Game {
 
   fireUnit(u, t) {
     const w = weaponOf(u.def);
+    if (u.def.ammo) {
+      if (u.ammo <= 0) return;
+      u.ammo--;
+    }
     u.cd = w.cd * (0.92 + Math.random() * 0.16);
     this.fireWeapon(u, t, w);
   }
@@ -1077,15 +1147,51 @@ class Game {
   /* ---------- Einheitenlogik ---------- */
   updateUnit(u, dt) {
     const def = u.def, p = this.players[u.owner];
-    u.cd = Math.max(0, u.cd - dt); u.flash = Math.max(0, u.flash - dt); u.recoil = Math.max(0, u.recoil - dt * 5);
+    u.cd = Math.max(0, u.cd - dt); u.secondaryCd = Math.max(0, (u.secondaryCd || 0) - dt); u.flash = Math.max(0, u.flash - dt); u.recoil = Math.max(0, u.recoil - dt * 5);
     u.thinkT -= dt; u.repathT -= dt;
     if (u.doom >= 0) { u.doom -= dt; if (u.doom < 0) { this.kill(u, null); return; } }
+    if (u.cls === 'air') {
+      const field = this.byId.get(u.airfield);
+      if (u.landed && field && !field.dead && field.built) {
+        u.moving = false;
+        const fuelAdded = Math.min(u.def.fuel - u.fuel, dt * 8 * p.eff, p.res.oil / 0.05);
+        u.fuel += fuelAdded; p.res.oil -= fuelAdded * 0.05;
+        u.hp = Math.min(u.maxHp, u.hp + dt * 25 * p.eff);
+        if (u.def.ammo) u.ammo = Math.min(u.def.ammo, u.ammo + dt * 2 * p.eff);
+        if (u.fuel > u.def.fuel * 0.5) u.lowFuelWarned = false;
+        u.anim += dt * 2;
+        return;
+      }
+      if (u.landed) this.launchAir(u);
+      u.fuel = Math.max(0, u.fuel - dt);
+      if (u.fuel <= 0) {
+        if (u.owner === 0) this.hooks.notify(u.def.name + ' abgestürzt: Treibstoff leer!', 'danger', u.x, u.y);
+        this.kill(u, null); return;
+      }
+      const fields = this.buildings.filter(b => b.type === 'airfield' && b.owner === u.owner && b.built && !b.dead);
+      const nearest = fields.reduce((best, b) => Math.min(best, dist(u.x, u.y, b.x, b.y)), Infinity);
+      if ((u.fuel <= Math.max(u.def.fuel * 0.25, Number.isFinite(nearest) ? nearest / u.def.speed + 12 : 0) || (u.def.ammo && u.ammo < 1)) && u.order !== 'return_air') {
+        const returning = this.returnAir(u);
+        if (!u.lowFuelWarned && u.owner === 0) {
+          this.hooks.notify(u.def.name + (returning ? ': Treibstoff oder Munition knapp – Rückkehr zum Flugplatz.' : ': Treibstoff oder Munition knapp – kein freier Flugplatz!'), 'danger', u.x, u.y);
+          u.lowFuelWarned = true;
+        }
+      }
+    }
     if (u.cls === 'veh' && u.hp < u.maxHp * 0.4) {
       u.smokeT -= dt;
       if (u.smokeT <= 0) { u.smokeT = 0.3; this.fxSmoke(u.x, u.y - 6, u.hp < u.maxHp * 0.2 ? '#222' : '#666'); }
     }
     u.moving = false;
     switch (u.order) {
+      case 'return_air': {
+        const field = this.byId.get(u.airfield);
+        if (!field || field.dead || !field.built) { this.launchAir(u); u.order = 'idle'; break; }
+        if (this.stepPath(u, dt) === 'arrived') {
+          u.x = u.goal.x; u.y = u.goal.y; u.landed = true; u.order = 'idle'; u.moving = false;
+        }
+        break;
+      }
       case 'idle': this.updateIdle(u, dt); break;
       case 'move': {
         const r = this.stepPath(u, dt);
@@ -1126,7 +1232,7 @@ class Game {
       case 'board': {
         const a = u.target;
         if (!a || a.dead || !a.cargo || a.cargo.length >= a.def.cap) { u.order = 'idle'; u.target = null; break; }
-        if (dist(u.x, u.y, a.x, a.y) < a.r + 14) {
+        if (dist(u.x, u.y, a.x, a.y) < (a.cls === 'air' ? 2 * TS : a.r + 14)) {
           a.cargo.push(u); u.inside = a.id; u.order = 'idle'; u.path = null; u.target = null;
           this.hooks.sfx('ui_ok', a.x, a.y);
           break;
@@ -1150,8 +1256,8 @@ class Game {
         break;
       }
     }
-    this.separate(u, dt);
-    if (u.moving) u.anim += dt * (def.speed / 18);
+    if (u.cls !== 'air') this.separate(u, dt);
+    if (u.moving || u.cls === 'air') u.anim += dt * (def.speed / 18);
   }
 
   updateIdle(u, dt) {
@@ -1196,6 +1302,10 @@ class Game {
         aimed = Math.abs(angDiff(u.angle, ang)) < 0.2;
       }
       if (aimed && u.cd <= 0) this.fireUnit(u, t);
+      if (aimed && def.secondary && u.secondaryCd <= 0) {
+        u.secondaryCd = def.secondary.cd;
+        this.fireWeapon(u, t, def.secondary);
+      }
     } else {
       if (u.hold) { u.target = null; return; }
       if (u.repathT <= 0) {
@@ -1215,6 +1325,14 @@ class Game {
     let wp = u.path[u.pi];
     if (!wp) { u.path = null; return 'arrived'; }
     let dx = wp.x - u.x, dy = wp.y - u.y, d = Math.hypot(dx, dy);
+    if (u.cls === 'air') {
+      const step = def.speed * dt;
+      if (d <= step) { u.x = wp.x; u.y = wp.y; u.path = null; return 'arrived'; }
+      const desired = Math.atan2(dy, dx);
+      u.angle += clamp(angDiff(u.angle, desired), -def.turn * dt, def.turn * dt);
+      u.x += dx / d * step; u.y += dy / d * step; u.moving = true;
+      return 'moving';
+    }
     const spd = def.speed * this.map.speedAt(u.x, u.y);
     if (d <= Math.max(4, spd * dt * 0.75)) {
       u.pi++;
@@ -1267,7 +1385,7 @@ class Game {
     const sr = u.def.r * 0.85;
     let px = 0, py = 0;
     this.queryCircle(u.x, u.y, sr * 2 + 6, e => {
-      if (e === u || e.kind !== 'unit' || e.dead) return;
+      if (e === u || e.kind !== 'unit' || e.dead || e.cls === 'air') return;
       const dx = u.x - e.x, dy = u.y - e.y;
       const min = sr + e.def.r * 0.85;
       const d2 = dx * dx + dy * dy;
@@ -1440,7 +1558,8 @@ class Game {
       nodes: this.map.nodes.map(n => n.amount),
       units: this.units.filter(u => !u.dead).map(u => ({
         id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, hp: u.hp, angle: u.angle, tAngle: u.tAngle, order: u.order,
-        goal: u.goal, amGoal: u.amGoal, target: ids(u.target), auto: u.auto, home: u.home, h: u.h, inside: u.inside, cargo: u.cargo ? u.cargo.map(c => c.id) : null, hold: u.hold
+        goal: u.goal, amGoal: u.amGoal, target: ids(u.target), auto: u.auto, home: u.home, h: u.h, inside: u.inside, cargo: u.cargo ? u.cargo.map(c => c.id) : null, hold: u.hold,
+        fuel: u.fuel, ammo: u.ammo, airfield: u.airfield, airSlot: u.airSlot, landed: u.landed, lowFuelWarned: u.lowFuelWarned
       })),
       buildings: this.buildings.filter(b => !b.dead).map(b => ({
         id: b.id, type: b.type, owner: b.owner, tx: b.tx, ty: b.ty, hp: b.hp, maxHp: b.maxHp, built: b.built, progress: b.progress,
@@ -1480,13 +1599,18 @@ class Game {
       const u = new Unit(s.id, s.type, s.owner, s.x, s.y);
       u.hp = s.hp; u.angle = s.angle; u.tAngle = s.tAngle; u.order = s.order; u.goal = s.goal; u.amGoal = s.amGoal;
       u.auto = s.auto; u.home = s.home; u.h = s.h; u.inside = s.inside; u.hold = s.hold; u._target = s.target; u._cargo = s.cargo;
+      if (u.cls === 'air') {
+        u.fuel = s.fuel ?? u.def.fuel; u.ammo = s.ammo ?? (u.def.ammo || 0);
+        u.airfield = s.airfield ?? null; u.airSlot = s.airSlot ?? null;
+        u.landed = !!s.landed; u.lowFuelWarned = !!s.lowFuelWarned;
+      }
       this.units.push(u); this.byId.set(u.id, u);
     }
     for (const u of this.units) {
       if (u._target != null) u.target = this.byId.get(u._target) || null;
       if (u._cargo) u.cargo = u._cargo.map(id => this.byId.get(id)).filter(Boolean);
       delete u._target; delete u._cargo;
-      if (u.order === 'move' || u.order === 'attackmove') {
+      if (u.order === 'move' || u.order === 'attackmove' || u.order === 'return_air') {
         const g = u.goal || u.amGoal;
         if (g) { u.pgoal = g; this.requestPath(u); } else u.order = 'idle';
       } else if (u.order === 'harvest' && u.h) {

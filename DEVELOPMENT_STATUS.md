@@ -24,15 +24,10 @@ Bewegungs- und Kampflogik.
 - Das militärische Hauptquartier beschleunigt die Produktion von Kampfeinheiten
   und schaltet zwei Forschungen frei. Das Kommunikationszentrum bietet Sicht
   und Radar bei ausreichender Energie.
-- Luftabwehrstellung und Raketenabwehr verwenden Zielklassen und können
-  konfigurierte Luftziele bekämpfen. Ein synthetisches Luftziel wurde getestet;
-  echte Luftfahrzeuge existieren noch nicht.
-- Der Flugplatz ist baubar und zeigt vier geplante Stellplätze an. Produktion,
-  Stellplatzbelegung, Landung, Betankung und Reparatur von Hubschraubern sind
-  **noch nicht implementiert**. Sein Produktionsmenü weist darauf hin.
-
-Phase 1 ist wegen der noch fehlenden Flugplatzfunktionen nicht vollständig
-abgeschlossen. Diese hängen vom Luftfahrzeugsystem der Phasen 4 bis 6 ab.
+- Luftabwehrstellung und Raketenabwehr bekämpfen konfigurierte Luftziele;
+  ergänzend sind Flugabwehrsoldaten und mobile Flugabwehr verfügbar.
+- Der Flugplatz produziert vier Hubschraubertypen auf vier Stellplätzen.
+  Rückkehr, Betankung gegen Öl, Reparatur und Nachladen sind implementiert.
 
 ## Tests
 
@@ -45,9 +40,8 @@ abgeschlossen. Diese hängen vom Luftfahrzeugsystem der Phasen 4 bis 6 ab.
 ## Ausstehende Phasen
 
 - Phase 2 und 3: neue Infanterie und Bodenfahrzeuge.
-- Phase 4 bis 6: Luftfahrzeuge, Flugplatzbetrieb, Treibstoff und vollständige
-  Luftabwehr gegen echte Hubschrauber.
-- Phase 7: Nutzung der neuen Möglichkeiten durch die Gegner-KI.
+- Luftfahrzeuge und Flugabwehr sind spielbar; die Gegner-KI nutzt Flugplätze
+  und reagiert mit Flugabwehr auf Luftfahrzeuge.
 - Phase 8: ergänzende Animationen, Sound und Balancing im gesamten neuen System.
 
 # Entwicklungsstand: Update 5 – Mobile Version
@@ -68,10 +62,8 @@ abgeschlossen. Diese hängen vom Luftfahrzeugsystem der Phasen 4 bis 6 ab.
   diese aufrufen statt eigene Spielregeln einzuführen. Insbesondere verteilt
   `Game.orderMove` Gruppen und `Game.orderSmart` behandelt Bewegung, Angriff,
   Sammeln und Einsteigen samt Markierungen.
-- Aktuell gibt es keine spielbaren Luftfahrzeuge. Der vorhandene Flugplatz
-  besitzt noch keine Hubschrauberproduktion, Betankung oder Reparatur; diese
-  Einschränkung aus Update 3 bleibt bestehen. Mobil können nur tatsächlich
-  vorhandene Funktionen unterstützt werden.
+- Der Flugplatz und die Hubschrauber verwenden dieselben Produktions- und
+  Befehlsmechanismen auf Desktop und Mobilgeräten.
 
 ### Eingabe und Darstellung
 
@@ -145,9 +137,7 @@ abgeschlossen. Diese hängen vom Luftfahrzeugsystem der Phasen 4 bis 6 ab.
    Minimap ein- und ausklappbar machen und Touch-Navigation mit derselben
    Kameraumrechnung anbinden.
 6. **Vorhandene Spezialfunktionen:** Sammler, Transporter, Reparatur und
-   Spezialbefehle auf Touch prüfen und erreichbar machen. Keine nicht
-   existierenden Luftfahrzeuge oder Flugplatzfunktionen vortäuschen; diese
-   benötigen zunächst die ausstehenden Systeme aus Update 3.
+   Spezialbefehle auf Touch prüfen und erreichbar machen.
 7. **Einstellungen und Leistung:** Niedrig/Mittel/Hoch und automatische
    Qualität mit expliziter manueller Auswahl ergänzen. Zuerst Rendering,
    Partikel, Schatten, Pixeldichte und Aktualisierungsintervalle anhand von
@@ -217,10 +207,9 @@ Ressourcen- und Produktionsprüfungen bleiben maßgeblich.
 
 ### Phase 10: Luftfahrzeuge
 
-Es gibt weiterhin keine implementierten Luftfahrzeuge. Deshalb konnten weder
-Flugbefehle noch Treibstoff und Flugplatzbetrieb umgesetzt oder getestet
-werden. Der Flugplatz weist weiterhin auf die ausstehenden Funktionen aus
-Update 3 hin; es wurden keine funktionslosen Touch-Schaltflächen ergänzt.
+Vier Hubschraubertypen können am Flugplatz produziert und über die gemeinsamen
+Befehle gesteuert werden. Die Auswahl zeigt Treibstoff und gegebenenfalls
+Munition; der Rückkehrbefehl steht auch im Befehlsmenü bereit.
 
 ### Phase 11: Einstellungen und Leistung
 
@@ -252,8 +241,7 @@ vorhanden. Ein 60-FPS-Ergebnis auf realer Hardware wurde nicht gemessen.
 
 Die Browserprüfung ersetzt keine Tests auf tatsächlichen Android-Geräten,
 iPhones oder iPads. Reale Safe Areas, iOS-/Android-Speicherbeschränkungen,
-Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden. Der
-Flugplatz und Luftfahrzeuge bleiben wie unter Update 3 dokumentiert unvollständig.
+Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
 
 # Entwicklungsstand: Update 6 – Mobile Menüs
 

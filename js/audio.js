@@ -136,7 +136,7 @@ class AudioEngine {
 
   schedule() {
     const c = this.ctx;
-    if (!c || !this.s.music || c.state !== 'running') { if (c) this.nextT = Math.max(this.nextT, c.currentTime); return; }
+    if (!c || !this.s.music || c.state !== 'running' || document.hidden) { if (c) this.nextT = Math.max(this.nextT, c.currentTime); return; }
     const spb = 60 / 100 / 4;
     while (this.nextT < c.currentTime + 0.25) {
       this.musicStep(this.step, this.nextT);

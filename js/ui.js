@@ -3,6 +3,12 @@
 
 const SAVE_PREFIX = 'warforge.save.';
 const UI_PROD_BUILDINGS = ['hq', 'barracks', 'factory', 'ammo_factory', 'airfield'];
+const BUILD_CATEGORIES = {
+  Wirtschaft: ['power', 'mine', 'refinery'],
+  Militär: ['barracks', 'factory', 'airfield', 'ammo_factory', 'military_hq'],
+  Verteidigung: ['turret_mg', 'turret_cannon', 'artillery_post', 'flak', 'missile_defense'],
+  Unterstützung: ['lab', 'radar', 'repair', 'workshop', 'hospital', 'comms']
+};
 
 class UI {
   constructor(app) {
@@ -65,7 +71,9 @@ class UI {
       Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.
       Auf „Leicht“ produziert die KI Kampfeinheiten mit 30 % geringerer Geschwindigkeit.
       Die Munitionsfabrik versorgt Artilleriestellungen; Lazarett und Panzerwerkstatt versorgen Einheiten in ihrer Nähe.
-      Eine optionale Schutzzeit schützt deine Einheiten und Gebäude; du darfst selbst angreifen. Im Überlebensmodus beginnen die Wellen danach.</div>
+      Eine optionale Schutzzeit schützt deine Einheiten und Gebäude; du darfst selbst angreifen. Im Überlebensmodus beginnen die Wellen danach.
+      Auf Touchscreens wählt Antippen aus oder erteilt Befehle, Ziehen verschiebt die Karte und zwei Finger zoomen.
+      „Mehrfach“ aktiviert additive Auswahl und Auswahlrahmen. Bauplätze werden angetippt und anschließend bestätigt.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -73,6 +81,7 @@ class UI {
       <button class="btn sec" data-act="saves" data-arg="load">Spiel laden</button>
       <button class="btn sec" data-act="settings">Einstellungen</button>
       <button class="btn sec" data-act="help">Steuerung &amp; Hilfe</button>
+      <button class="btn sec" data-act="restart">Spiel neu starten</button>
       <button class="btn sec" data-act="quit">Zum Hauptmenü</button></div>`);
     add('saves', 'dim', '');
     add('tech', 'dim', '');
@@ -265,9 +274,19 @@ class UI {
       <div class="form-row"><label>Hintergrundmusik</label>${tg('music')}</div>
       <div class="form-row"><label>Musiklautstärke</label><input type="range" min="0" max="100" value="${Math.round(s.musicVol * 100)}" id="rg-music"></div>
       <div class="form-row"><label>Scrollen am Bildschirmrand</label>${tg('edge')}</div>
+      <div class="form-row"><label for="graphics">Grafikqualität</label><select id="graphics">
+        ${[['auto', 'Automatisch'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']].map(([value, name]) => `<option value="${value}" ${s.graphics === value ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
+      <div class="form-row"><label for="rg-camera">Kamerageschwindigkeit</label><input type="range" min="50" max="200" value="${Math.round(s.cameraSpeed * 100)}" id="rg-camera"></div>
+      <div class="form-row"><label for="rg-zoom">Zoomgeschwindigkeit</label><input type="range" min="50" max="200" value="${Math.round(s.zoomSpeed * 100)}" id="rg-zoom"></div>
+      <div class="form-row"><label for="rg-touch">Berührungsempfindlichkeit</label><input type="range" min="50" max="200" value="${Math.round(s.touchSensitivity * 100)}" id="rg-touch"></div>
+      <div class="form-row"><label>Haptisches Feedback</label>${tg('haptic')}</div>
       <div class="btnrow"><button class="btn" data-act="close">Fertig</button></div></div>`;
     this.$('rg-sfx').oninput = e => { s.sfxVol = e.target.value / 100; this.app.saveSettings(); };
     this.$('rg-music').oninput = e => { s.musicVol = e.target.value / 100; this.app.saveSettings(); };
+    for (const [id, key] of [['rg-camera', 'cameraSpeed'], ['rg-zoom', 'zoomSpeed'], ['rg-touch', 'touchSensitivity']]) {
+      this.$(id).oninput = e => { s[key] = e.target.value / 100; this.app.saveSettings(); };
+    }
+    this.$('graphics').onchange = e => { s.graphics = e.target.value; this.app.saveSettings(); this.app.applyGraphics(); };
     this.$('rg-sfx').onchange = () => this.app.audio.play('ui_ok');
     this.overlay('settings');
   }
@@ -305,7 +324,11 @@ class UI {
       data.cam = this.app.renderer.cam; data.groups = this.groups;
       localStorage.setItem(SAVE_PREFIX + n, JSON.stringify({ savedAt: Date.now(), data }));
       this.addMessage('Spiel gespeichert (Platz ' + n + ')', 'good');
-    } catch (e) { this.addMessage('Speichern fehlgeschlagen: ' + e.message, 'danger'); }
+    } catch (e) {
+      const message = 'Speichern fehlgeschlagen: ' + e.message;
+      this.addMessage(message, 'danger');
+      if (this.app.touchMode) alert(message);
+    }
     this.openSaves('save');
   }
 
@@ -396,7 +419,7 @@ class UI {
     const h = this.$('hint');
     if (text) { h.textContent = text; h.classList.remove('hidden'); } else h.classList.add('hidden');
   }
-  error(text) { this.addMessage(text, 'danger'); this.app.audio.play('ui_err'); }
+  error(text) { this.addMessage(text, 'danger'); if (this.app.touchMode) this.hint(text); this.app.audio.play('ui_err'); }
 
   /* ---------- Auswahl ---------- */
   setSel(list, keepTab) {
@@ -424,9 +447,21 @@ class UI {
     return e;
   }
 
+  pickTouch(wx, wy) {
+    const g = this.app.game, radius = 18 / this.app.renderer.cam.zoom;
+    let best = null, nearest = Infinity;
+    for (const u of g.units) {
+      if (u.dead || u.inside || (u.owner !== 0 && !g.visibleTo(0, u))) continue;
+      const d = dist(wx, wy, u.x, u.y);
+      if (d <= Math.max(radius, u.r + 5) && d < nearest) { best = u; nearest = d; }
+    }
+    return best || this.pick(wx, wy);
+  }
+
   cancelModes() {
     this.placing = null; this.cmd = null; this.hint(null);
     this.app.canvas.style.cursor = 'default';
+    if (this.app.touch) { this.app.touch.placementReady = false; this.app.touch.refresh(); }
   }
 
   startPlacing(type) {
@@ -435,9 +470,11 @@ class UI {
     if (!rq.ok) { this.error(rq.reason); return; }
     if (!g.canAfford(p, BUILDINGS[type].cost)) { this.error('Nicht genug Ressourcen'); return; }
     this.cmd = null;
+    if (this.app.touch) this.app.touch.placementReady = false;
     this.placing = { type, tx: 0, ty: 0, ok: false, reason: '' };
     this.updatePlacing();
-    this.hint('Linksklick: platzieren (Umschalt = mehrere) · Rechtsklick / Esc: abbrechen' + (BUILDINGS[type].node ? ' · ' + (BUILDINGS[type].node === 'metal' ? 'auf Metallvorkommen' : 'auf Ölvorkommen') + ' bauen' : ''));
+    this.hint((this.app.touchMode ? 'Bauplatz antippen und bestätigen · Abbrechen zum Beenden' : 'Linksklick: platzieren (Umschalt = mehrere) · Rechtsklick / Esc: abbrechen') + (BUILDINGS[type].node ? ' · ' + (BUILDINGS[type].node === 'metal' ? 'auf Metallvorkommen' : 'auf Ölvorkommen') + ' bauen' : ''));
+    if (this.app.touch) this.app.touch.refresh();
     this.app.audio.play('ui_click');
   }
 
@@ -510,9 +547,10 @@ class UI {
     const w = app.renderer.toWorld(e.clientX, e.clientY);
     if (e.button === 0) {
       if (this.placing) { this.tryPlace(e.shiftKey); return; }
-      if (this.cmd === 'attackmove') {
+      if (this.cmd === 'attackmove' || this.cmd === 'move') {
         const own = this.ownUnits();
-        app.game.orderMove(own, w.x, w.y, true); app.game.addMarker(w.x, w.y, 'attack');
+        const attack = this.cmd === 'attackmove';
+        app.game.orderMove(own, w.x, w.y, attack); app.game.addMarker(w.x, w.y, attack ? 'attack' : 'move');
         this.cmd = null; this.hint(null); app.audio.play('ui_ok');
         return;
       }
@@ -572,11 +610,11 @@ class UI {
     this.cardSig = '';
   }
 
-  rightClick(wx, wy) {
+  rightClick(wx, wy, touchHit) {
     const g = this.app.game;
     const own = this.sel.filter(e => e.owner === 0 && !e.dead);
     if (!own.length) return;
-    const hit = this.pick(wx, wy);
+    const hit = touchHit === undefined ? this.pick(wx, wy) : touchHit;
     if (own[0].kind === 'building') {
       const b = own[0];
       if (b.built && ['hq', 'barracks', 'factory'].includes(b.type)) {
@@ -597,7 +635,7 @@ class UI {
     e.preventDefault();
     const r = this.app.renderer, c = r.cam;
     const before = r.toWorld(e.clientX, e.clientY);
-    c.zoom = clamp(c.zoom * Math.pow(1.0014, -e.deltaY), 0.45, 1.8);
+    c.zoom = clamp(c.zoom * Math.pow(1.0014, -e.deltaY * this.app.settings.zoomSpeed), 0.45, 1.8);
     const after = r.toWorld(e.clientX, e.clientY);
     c.x += before.x - after.x; c.y += before.y - after.y;
     r.clampCam();
@@ -668,6 +706,13 @@ class UI {
     if (!g.players[0].counts.repair && !g.players[0].counts.workshop) { this.error('Reparaturstation oder Panzerwerkstatt benötigt'); return; }
     g.orderRepair(this.ownUnits()); this.app.audio.play('ui_ok');
   }
+  cmdRetreat() {
+    const g = this.app.game, hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq' && !b.dead);
+    if (!hq) { this.error('Kommandozentrale benötigt'); return; }
+    g.orderMove(this.ownUnits(), hq.x, hq.y + hq.h * TS / 2 + 30);
+    g.addMarker(hq.x, hq.y, 'move');
+    this.app.audio.play('ui_ok');
+  }
   cmdSell() {
     const b = this.sel[0];
     if (b && b.kind === 'building' && b.owner === 0 && b.type !== 'hq') { this.app.game.sellBuilding(b); this.setSel([]); }
@@ -686,13 +731,13 @@ class UI {
     const k = this.keys;
     if (k['a'] || k['arrowleft']) mx -= 1; if (k['d'] || k['arrowright']) mx += 1;
     if (k['w'] || k['arrowup']) my -= 1; if (k['s'] || k['arrowdown']) my += 1;
-    if (app.settings.edge && this.mouse.in && !this.drag && !this.mmDrag && !app.paused) {
+    if (app.settings.edge && !app.touchMode && this.mouse.in && !this.drag && !this.mmDrag && !app.paused) {
       const m = 6;
       if (this.mouse.x <= m) mx -= 1; if (this.mouse.x >= r.vw - m) mx += 1;
       if (this.mouse.y <= m) my -= 1; if (this.mouse.y >= r.vh - m) my += 1;
     }
     if ((mx || my) && !this.techOpen && !app.paused) {
-      const sp = 900 * (k['shift'] ? 1.8 : 1) / r.cam.zoom * dt;
+      const sp = 900 * app.settings.cameraSpeed * (k['shift'] ? 1.8 : 1) / r.cam.zoom * dt;
       const l = Math.hypot(mx, my);
       r.cam.x += mx / l * sp; r.cam.y += my / l * sp;
       r.clampCam();
@@ -728,6 +773,8 @@ class UI {
     $('b-power').style.background = p.powerCons > p.powerProd ? '#e0432c' : '#ffd24a';
     $('v-pop').textContent = p.pop + '/' + POP_CAP;
     $('v-time').textContent = fmtTime(g.time);
+    $('touch-protection').textContent = g.protectionRemaining() > 0 ? 'Schutz ' + fmtTime(Math.ceil(g.protectionRemaining())) : '';
+    if (this.app.touch) this.app.touch.refresh();
     // Einkommen pro Sekunde
     this.histT -= 0.15;
     if (this.histT <= 0) {
@@ -884,12 +931,12 @@ class UI {
     const el = this.$('selinfo'), r = this.app.renderer;
     const sel = this.sel;
     let sig;
-    if (!sel.length) sig = 'none';
+    if (!sel.length) sig = 'none:' + this.app.touchMode;
     else if (sel.length === 1) { const e = sel[0]; sig = e.id + ':' + Math.floor(e.hp) + ':' + (e.cargo ? e.cargo.length : '') + ':' + (e.node ? Math.floor(e.node.amount / 10) : '') + ':' + (e.def.w_ && e.def.w_.ammo ? this.app.game.players[e.owner].ammo : '') + e.built; }
     else sig = sel.map(e => e.id + ':' + Math.floor(e.hp / e.maxHp * 10)).join(',');
     if (sig === this.sigSel) return;
     this.sigSel = sig;
-    if (!sel.length) { el.innerHTML = '<div class="sub">Nichts ausgewählt.<br><br>Linksklick wählt aus, Ziehen markiert mehrere Einheiten. Wähle Gebäude im Reiter „Bauen“.</div>'; return; }
+    if (!sel.length) { el.innerHTML = this.app.touchMode ? '<div class="sub">Nichts ausgewählt.<br><br>Antippen wählt aus. „Mehrfach“ aktiviert die Gruppenauswahl.</div>' : '<div class="sub">Nichts ausgewählt.<br><br>Linksklick wählt aus, Ziehen markiert mehrere Einheiten. Wähle Gebäude im Reiter „Bauen“.</div>'; return; }
     if (sel.length === 1) {
       const e = sel[0];
       const f = clamp(e.hp / e.maxHp, 0, 1);
@@ -930,11 +977,12 @@ class UI {
     for (const b of document.querySelectorAll('#cmdtabs button')) b.classList.toggle('act', b.dataset.tab === this.tab);
     const aff = c => (p.res.metal >= c.metal && p.res.oil >= c.oil && p.res.money >= c.money) ? 1 : 0;
     const sel0 = this.sel[0];
-    let sig = this.tab + '|' + (sel0 ? sel0.id : '') + '|' + this.sel.length;
+    let sig = this.tab + '|' + (sel0 ? sel0.id : '') + '|' + this.sel.length + '|' + this.app.touchMode;
     if (this.tab === 'build') {
       sig += BUILD_ORDER.map(t => (g.buildingReqOk(p, t).ok ? 1 : 0) + '' + aff(BUILDINGS[t].cost)).join('') + (this.placing ? this.placing.type : '');
     } else if (this.tab === 'prod') {
-      if (sel0 && sel0.kind === 'building' && sel0.owner === 0) sig += (PROD_LISTS[sel0.type] || []).map(t => (g.unitReqOk(p, t).ok ? 1 : 0) + '' + aff(productDef(t).cost)).join('') + sel0.queue.map(q => q.type).join(',') + sel0.built;
+      if (sel0 && sel0.kind === 'building' && sel0.owner === 0) sig += (PROD_LISTS[sel0.type] || []).map(t => (g.unitReqOk(p, t).ok ? 1 : 0) + '' + aff(productDef(t).cost)).join('') + sel0.queue.map(q => q.type).join(',') + sel0.built +
+        (this.app.touchMode && sel0.queue.length ? ':' + Math.floor(sel0.queue[0].t / (productDef(sel0.queue[0].type).time * p.mods.prod) * 100) : '');
       else sig += g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0).map(b => b.id).join(',');
     } else {
       sig += this.sel.map(e => e.id + (e.cargo ? e.cargo.length : '') + (e.order || '')).join(',').slice(0, 200) + p.counts.repair + p.counts.workshop + (this.cmd || '');
@@ -950,14 +998,41 @@ class UI {
       card.appendChild(b); return b;
     };
     if (this.tab === 'build') {
-      for (const t of BUILD_ORDER) {
-        const d = BUILDINGS[t], rq = g.buildingReqOk(p, t), ok = aff(d.cost);
-        const b = mk((rq.ok ? '' : 'locked ') + (ok ? '' : 'poor ') + (this.placing && this.placing.type === t ? 'act' : ''), r.iconFor('b', t), d.name, costStr(d.cost));
-        b.dataset.tip = this.tipFor('b', t);
-        b.onclick = () => { if (!rq.ok) this.error(rq.reason); else this.startPlacing(t); };
+      const groups = this.app.touchMode ? Object.entries(BUILD_CATEGORIES).map(([name, types]) => [name, BUILD_ORDER.filter(t => types.includes(t))]) : [['', BUILD_ORDER]];
+      if (this.app.touchMode) {
+        const categorized = Object.values(BUILD_CATEGORIES).flat();
+        const remaining = BUILD_ORDER.filter(t => !categorized.includes(t));
+        if (remaining.length) groups.push(['Sonstige', remaining]);
+      }
+      for (const [name, types] of groups) {
+        if (name) { const heading = document.createElement('div'); heading.className = 'mobile-category'; heading.textContent = name; card.appendChild(heading); }
+        for (const t of types) {
+          const d = BUILDINGS[t], rq = g.buildingReqOk(p, t), ok = aff(d.cost);
+          const b = mk((rq.ok ? '' : 'locked ') + (ok ? '' : 'poor ') + (this.placing && this.placing.type === t ? 'act' : ''), r.iconFor('b', t), d.name, costStr(d.cost));
+          if (this.app.touchMode && !rq.ok) { const reason = document.createElement('span'); reason.className = 'cc'; reason.textContent = rq.reason; b.appendChild(reason); }
+          b.dataset.tip = this.tipFor('b', t);
+          b.onclick = () => { if (!rq.ok) this.error(rq.reason); else this.startPlacing(t); };
+        }
       }
     } else if (this.tab === 'prod') {
       if (sel0 && sel0.kind === 'building' && sel0.owner === 0 && PROD_LISTS[sel0.type] && sel0.built) {
+        if (this.app.touchMode && sel0.queue.length) {
+          const queue = document.createElement('div'); queue.className = 'mobile-queue';
+          const first = sel0.queue[0], progress = Math.floor(clamp(first.t / (productDef(first.type).time * p.mods.prod), 0, 1) * 100);
+          const label = document.createElement('span'); label.textContent = 'Warteschlange (' + progress + ' %):'; queue.appendChild(label);
+          sel0.queue.forEach(q => {
+            const cancel = document.createElement('button'); cancel.textContent = productDef(q.type).name + ' ✕';
+            cancel.setAttribute('aria-label', productDef(q.type).name + ' abbrechen');
+            cancel.onclick = () => {
+              const index = sel0.queue.indexOf(q);
+              if (index < 0) this.error('Auftrag ist bereits abgeschlossen');
+              else g.cancelQueue(sel0, index);
+              this.cardSig = ''; this.updateCmdCard();
+            };
+            queue.appendChild(cancel);
+          });
+          card.appendChild(queue);
+        }
         for (const t of PROD_LISTS[sel0.type]) {
           const d = productDef(t), rq = g.unitReqOk(p, t), ok = aff(d.cost);
           const qn = sel0.queue.filter(q => q.type === t).length;
@@ -975,7 +1050,7 @@ class UI {
           };
         }
         const info = document.createElement('div'); info.className = 'empty'; info.style.padding = '6px';
-        info.textContent = sel0.type === 'airfield' ? 'Hubschrauberproduktion und Stellplatzverwaltung folgen in einer späteren Phase.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
+        info.textContent = sel0.type === 'airfield' ? 'Hubschrauberproduktion und Stellplatzverwaltung folgen in einer späteren Phase.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : this.app.touchMode ? 'Gelände antippen setzt den Sammelpunkt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
         card.appendChild(info);
       } else {
         const list = g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0);
@@ -990,14 +1065,19 @@ class UI {
         t.textContent = sel0.def.desc; card.appendChild(t);
       } else if (own.length) {
         let b = mk('wide', null, 'Stopp', '', { hk: 'X' }); b.onclick = () => this.cmdStop();
+        if (this.app.touchMode) {
+          b = mk('wide ' + (this.cmd === 'move' ? 'act' : ''), null, 'Bewegen', '');
+          b.onclick = () => { this.cancelModes(); this.cmd = 'move'; this.hint('Bewegungsziel antippen · Abbrechen zum Beenden'); };
+        }
         if (own.some(u => weaponOf(u.def))) {
           b = mk('wide ' + (this.cmd === 'attackmove' ? 'act' : ''), null, 'Angriffsbewegung', '', { hk: 'Q' });
-          b.onclick = () => { this.cmd = 'attackmove'; this.hint('Angriffsbewegung: Ziel anklicken · Rechtsklick / Esc: abbrechen'); };
+          b.onclick = () => { this.cancelModes(); this.cmd = 'attackmove'; this.hint(this.app.touchMode ? 'Angriffsbewegung: Ziel antippen · Abbrechen zum Beenden' : 'Angriffsbewegung: Ziel anklicken · Rechtsklick / Esc: abbrechen'); };
           b.dataset.tip = 'Einheiten bewegen sich zum Ziel und greifen unterwegs alles an.';
           b = mk('wide', null, 'Position halten', '', { hk: 'H' }); b.onclick = () => this.cmdHold();
           b.dataset.tip = 'Einheiten bleiben stehen und feuern nur innerhalb ihrer Reichweite.';
         }
         if (own.some(u => u.cargo)) { b = mk('wide', null, 'Entladen', '', { hk: 'E' }); b.onclick = () => this.cmdUnload(); }
+        if (this.app.touchMode) { b = mk('wide', null, 'Rückzug', ''); b.onclick = () => this.cmdRetreat(); }
         if (own.some(u => u.cls === 'veh')) { b = mk('wide ' + (p.counts.repair || p.counts.workshop ? '' : 'locked'), null, 'Reparieren', '', { hk: 'R' }); b.onclick = () => this.cmdRepair(); b.dataset.tip = 'Fahrzeuge fahren zur nächsten Reparaturstation oder Panzerwerkstatt.'; }
         if (own.some(u => u.type === 'worker')) {
           b = mk('wide', null, 'Metall sammeln', ''); b.onclick = () => this.cmdHarvest('metal');

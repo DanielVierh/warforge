@@ -432,6 +432,7 @@ class Renderer {
     this.cam = { x: 0, y: 0, zoom: 1 };
     this.chunks = new Map();
     this.iconCache = {};
+    this.quality = 'high';
     this.setGame(game);
     this.dpr = 1;
     this.resize();
@@ -450,13 +451,20 @@ class Renderer {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'low' ? 1 : this.quality === 'medium' ? 1.5 : 2);
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.canvas.width = Math.floor(this.vw * this.dpr); this.canvas.height = Math.floor(this.vh * this.dpr);
     this.canvas.style.width = this.vw + 'px'; this.canvas.style.height = this.vh + 'px';
     const cs = getComputedStyle(document.documentElement);
     const px = n => parseFloat(cs.getPropertyValue(n)) || 0;
     this.view = { x0: px('--lw'), y0: px('--th'), x1: this.vw - px('--rw'), y1: this.vh - px('--bh') };
+    if (!document.getElementById('hud').classList.contains('hidden')) {
+      const top = document.getElementById('topbar').getBoundingClientRect();
+      const bottom = document.getElementById('bottompanel').getBoundingClientRect();
+      const touchbar = document.getElementById('touchbar').getBoundingClientRect();
+      this.view.y0 = top.bottom;
+      this.view.y1 = touchbar.height ? touchbar.top : bottom.top;
+    }
   }
 
   clampCam() {
@@ -613,7 +621,7 @@ class Renderer {
     const tx0 = Math.max(0, Math.floor(vx0 / TS)), tx1 = Math.min(g.W - 1, Math.floor(vx1 / TS));
     const ty0 = Math.max(0, Math.floor(vy0 / TS)), ty1 = Math.min(g.H - 1, Math.floor(vy1 / TS));
     c.lineWidth = 1.5;
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    if (this.quality !== 'low') for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       if (g.map.tiles[ty * g.W + tx] !== T.WATER) continue;
       const h = hash2(tx, ty, 77);
       const a = Math.sin(now * 1.3 + h * 20);
@@ -865,7 +873,10 @@ class Renderer {
   }
 
   drawParticles(c, g, vx0, vy0, vx1, vy1) {
+    const stride = this.quality === 'low' ? 4 : this.quality === 'medium' ? 2 : 1;
+    let i = 0;
     for (const p of g.particles) {
+      if (i++ % stride !== 0 && p.k !== 'tracer' && p.k !== 'cross') continue;
       if (p.x < vx0 - 80 || p.x > vx1 + 80 || p.y < vy0 - 80 || p.y > vy1 + 80) continue;
       const f = clamp(p.life / p.max, 0, 1);
       switch (p.k) {

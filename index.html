@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WARFORGE – Echtzeit-Strategie im Browser</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -40,6 +40,16 @@
     <h4>Meldungen</h4><div id="messages"></div>
   </div>
 
+  <div id="touchbar">
+    <button id="touch-select" aria-pressed="false">Mehrfach</button>
+    <button id="touch-clear" class="hidden" aria-label="Auswahl aufheben">Auswahl ✕</button>
+    <button id="touch-map" aria-pressed="true">Karte</button>
+    <button id="touch-status" aria-pressed="false">Status</button>
+    <button id="touch-confirm" class="hidden">Bau bestätigen</button>
+    <button id="touch-cancel" class="hidden">Abbrechen</button>
+    <span id="touch-protection"></span>
+  </div>
+
   <div id="bottompanel">
     <div id="selinfo"></div>
     <div id="cmdwrap">
@@ -68,6 +78,7 @@
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

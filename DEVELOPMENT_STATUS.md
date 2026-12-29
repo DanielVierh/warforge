@@ -49,3 +49,208 @@ abgeschlossen. Diese hängen vom Luftfahrzeugsystem der Phasen 4 bis 6 ab.
   Luftabwehr gegen echte Hubschrauber.
 - Phase 7: Nutzung der neuen Möglichkeiten durch die Gegner-KI.
 - Phase 8: ergänzende Animationen, Sound und Balancing im gesamten neuen System.
+
+# Entwicklungsstand: Update 5 – Mobile Version
+
+## Phase 1: Analyse – abgeschlossen
+
+### Projekt und Spielsysteme
+
+- Das Projekt besteht aus `index.html`, `css/style.css` und eingebundenen
+  JavaScript-Dateien ohne Framework oder Paketmanifest. `js/data.js` enthält
+  Spielwerte, Einheiten, Gebäude und Forschung; `js/game.js` verwaltet Spiel,
+  Wirtschaft, Kampf, Bau, Produktion und Spielstände. `js/ai.js` steuert die KI,
+  `js/map.js` Karte und Wegfindung, `js/render.js` das Canvas-Rendering,
+  `js/ui.js` die Oberfläche und Eingabe, `js/audio.js` Web Audio,
+  `js/main.js` die Spielschleife und `js/util.js` gemeinsame Hilfsfunktionen.
+- Bauprüfung, Ressourcen, Produktionswarteschlangen, Forschung und Befehle
+  liegen bereits in gemeinsamen Spielmethoden. Die mobile Oberfläche muss
+  diese aufrufen statt eigene Spielregeln einzuführen. Insbesondere verteilt
+  `Game.orderMove` Gruppen und `Game.orderSmart` behandelt Bewegung, Angriff,
+  Sammeln und Einsteigen samt Markierungen.
+- Aktuell gibt es keine spielbaren Luftfahrzeuge. Der vorhandene Flugplatz
+  besitzt noch keine Hubschrauberproduktion, Betankung oder Reparatur; diese
+  Einschränkung aus Update 3 bleibt bestehen. Mobil können nur tatsächlich
+  vorhandene Funktionen unterstützt werden.
+
+### Eingabe und Darstellung
+
+- Die Kartensteuerung verwendet Mausereignisse: Linksklick und Ziehen wählen
+  aus, Rechtsklick erteilt kontextabhängige Befehle, das Mausrad zoomt um den
+  Zeiger. Tastatur und Bildschirmrand bewegen die Kamera. Touch- oder
+  Pointer-Gesten sind nicht implementiert.
+- Bauplatzierung verwendet derzeit Mausposition und direkten Linksklick;
+  Vorschau, Gültigkeitsprüfung und Fehlermeldungen existieren bereits.
+  Produktion abbrechen und mehrere andere Aktionen setzen Rechtsklick,
+  Tastatur oder Hover-Tooltips voraus.
+- `Renderer` skaliert Canvas bis zu einer Pixeldichte von 2, rechnet Bildschirm-
+  in Weltkoordinaten um und begrenzt die Kamera. Die Minimap zeigt Einheiten,
+  Gebäude, Nebel und Kameraausschnitt; ihre Navigation ist mausgebunden.
+- Das HUD verwendet feste Seiten- und Bodenbereiche. Unter 900 px wird das
+  rechte Panel ausgeblendet; damit fehlen auch die dort dargestellten
+  Produktionswarteschlangen, Bauprojekte und Meldungen. Safe Areas, mobile
+  Menüs und Berührungsgesten sind nicht vorgesehen.
+- Im Browser mit simuliertem 390 × 844-Viewport war das Konfigurationspanel
+  376 px breit bei 616 px Inhalt; die Ressourcenleiste benötigte 629 px und
+  der Befehlsbereich hatte 0 px Breite. Bei 844 × 390 blieb er 434 px breit,
+  das rechte Panel war aber ebenfalls ausgeblendet. Dies sind
+  Viewport-Messungen, keine Tests auf echten Mobilgeräten.
+- Die Spielsimulation läuft mit 30 festen Schritten pro Sekunde, das Rendering
+  über `requestAnimationFrame`. Geländechunks und Icons werden zwischengespeichert;
+  Partikel und Wegfindungsaufträge sind begrenzt. Automatische Grafikqualität,
+  Hintergrundbehandlung und mobile Leistungsmessung fehlen.
+- Spielstände liegen als JSON in drei `localStorage`-Plätzen und enthalten
+  unter anderem Konfiguration, Ressourcen, Einheiten, Gebäude, Warteschlangen,
+  Forschung und Sicht. Speicher-/Ladefehler werden beim eigentlichen Vorgang
+  angezeigt. Verfügbarkeit und Speichergrenzen auf Mobilbrowsern sind noch
+  nicht geprüft; ein Wechsel zu IndexedDB ist nicht ohne Bedarf vorgesehen.
+
+### Ausgangstests
+
+- `node --test tests/*.test.js`: 23 Tests bestanden. Sie prüfen bestehende
+  Spielmechanik, nicht Touch-Bedienung, mobile Layouts oder echte Geräte.
+- Mobile Viewports wurden wie oben im Browser vermessen. Android, iOS,
+  Touchgesten, Bildschirmrotation und Leistung wurden noch nicht auf echten
+  Geräten geprüft.
+
+## Phase 2: Technischer Umsetzungsplan – abgeschlossen
+
+1. **Responsives Fundament und Geräteerkennung:** `index.html` und
+   `css/style.css` für schmale Hoch- und Querformate, Safe Areas, ausreichend
+   große Bedienelemente und scrollbare Menüs anpassen. Eingabefähigkeiten statt
+   Benutzeragent erkennen; Touch und Maus auf Hybridgeräten parallel zulassen.
+   Layoutänderungen und Rotation an `Renderer.resize` und dessen tatsächlichen
+   sichtbaren Spielbereich koppeln.
+2. **Touch-Gesten und Kamera:** Einen gekapselten Touch-Controller in JavaScript
+   ergänzen und an `js/ui.js` anbinden. Pointer-IDs, Capture, Abbruch,
+   Bewegungsgrenzen und Mehrfingerwechsel behandeln; synthetische Mausereignisse
+   dürfen keine doppelten Befehle auslösen. Ein Finger verschiebt die Karte,
+   zwei Finger zoomen um ihren Mittelpunkt. Bestehende Maus-, Mausrad- und
+   Tastatursteuerung bleibt unverändert nutzbar.
+3. **Auswahl und Befehle:** Antippen eigener Objekte zur Auswahl;
+   ausgewählte Einheiten per Antippen von Gelände oder Gegnern über die
+   vorhandene Befehlslogik steuern. Ein expliziter Mehrfachauswahlmodus trennt
+   Auswahlrahmen und additive Auswahl vom Kameraschwenk. Angriffsbewegung,
+   Transport und Abbruch erhalten erreichbare Touch-Aktionen und sichtbare
+   Rückmeldung.
+4. **Bauen und HUD:** Ein responsives, kontextabhängiges HUD ergänzt die
+   Desktop-Ansicht und verwendet dieselben Auswahl-, Bau- und
+   Produktionsmethoden. Gebäude kategorisieren und Kosten sowie
+   Voraussetzungen ohne Hover anzeigen. Eine Berührung setzt zunächst die
+   bereits vorhandene Bauvorschau; separate Bestätigung und Abbruch verhindern
+   versehentliche Platzierungen. Ungültige Positionen zeigen den Grund.
+5. **Produktion, Forschung und Minimap:** Warteschlangen mit Fortschritt und
+   expliziten Abbruchaktionen auch bei ausgeblendetem Desktop-Seitenpanel
+   zugänglich machen; Forschung, Reparatur und Sammelpunkte ebenfalls.
+   Minimap ein- und ausklappbar machen und Touch-Navigation mit derselben
+   Kameraumrechnung anbinden.
+6. **Vorhandene Spezialfunktionen:** Sammler, Transporter, Reparatur und
+   Spezialbefehle auf Touch prüfen und erreichbar machen. Keine nicht
+   existierenden Luftfahrzeuge oder Flugplatzfunktionen vortäuschen; diese
+   benötigen zunächst die ausstehenden Systeme aus Update 3.
+7. **Einstellungen und Leistung:** Niedrig/Mittel/Hoch und automatische
+   Qualität mit expliziter manueller Auswahl ergänzen. Zuerst Rendering,
+   Partikel, Schatten, Pixeldichte und Aktualisierungsintervalle anhand von
+   Messungen anpassen; Spielregeln und KI-Verhalten nicht qualitätsabhängig
+   verändern. Sichtbarkeit, Audio und Schleifen im Hintergrund prüfen;
+   60 FPS sind ein Zielwert und müssen auf geeigneten Geräten gemessen werden.
+   Kamera-, Zoom- und Touch-Empfindlichkeit sowie optionales unterstütztes
+   haptisches Feedback in den bestehenden Einstellungen speichern.
+8. **Speicherung und Kompatibilität:** Vorhandenes Spielstandsformat
+   beibehalten, Fehler und Speichergrenzen auf unterstützten Mobilbrowsern
+   prüfen und erst bei nachgewiesenem Bedarf eine kompatible Migration planen.
+   Beim Wechsel des Eingabegeräts darf der Spielzustand nicht zurückgesetzt
+   werden.
+9. **Tests und Abschluss:** Gezielt Tests für Gestenzustände, Auswahllogik,
+   Kameragrenzen und Zoommittelpunkt, Befehle, Bauvalidierung, Warteschlangen,
+   Minimap und Laden ergänzen. Browserprüfungen für Hoch-/Querformat,
+   Größenwechsel, Touch und Maus sowie reale Android-/iOS-Geräte einschließlich
+   Safe Areas, Mehrfingerbedienung und Leistung durchführen. Ergebnisse und
+   nicht verfügbare Geräte ausdrücklich dokumentieren; alle bestehenden
+   Node-Regressionstests erneut ausführen.
+
+## Umsetzung von Update 5
+
+### Phase 3: Responsives Layout und Geräteerkennung
+
+`index.html`, `css/style.css` und `js/main.js` enthalten ein kompaktes Touch-HUD
+für Hoch- und Querformat mit Safe-Area-Abständen, skalierbaren Menüs und
+umschaltbaren Karten- und Statusbereichen. Touch- und Mauseingaben wechseln die
+Oberfläche, ohne das laufende Spiel zurückzusetzen. Die Bildschirmmitte der
+Kamera bleibt beim Größenwechsel erhalten.
+
+### Phase 4 und 5: Touch-Eingabe und Kamera
+
+`js/touch.js` verarbeitet Pointer-Ereignisse, Einzelberührungen,
+Mehrfachberührungen, Abbruch und Pointer-Capture. Ein Finger verschiebt die
+Kamera, zwei Finger zoomen um ihren Mittelpunkt. Die Kamera verwendet weiterhin
+die vorhandenen Kartengrenzen. Das Spielfeld unterbindet native Touch-Gesten,
+während Menüs und Listen scrollbar bleiben.
+
+### Phase 6 und 7: Auswahl und Befehle
+
+Antippen wählt Einheiten und Gebäude aus oder erteilt ausgewählten Einheiten
+kontextabhängige Bewegungs-, Angriffs-, Sammel- und Transportbefehle. Ein
+größerer Touch-Trefferbereich berücksichtigt weiterhin die Sichtbarkeit.
+„Mehrfach“ schaltet additive Auswahl und Auswahlrahmen ein; die Auswahl lässt
+sich separat aufheben. Das Aktionsmenü bietet außerdem Bewegung,
+Angriffsbewegung, Rückzug sowie die vorhandenen Spezial- und
+Reparaturbefehle.
+
+### Phase 8: HUD und Baumenü
+
+Das HUD zeigt Ressourcen, Entwicklung, Spielzeit, Schutzzeit und
+Kontextinformationen. Das mobile Baumenü gruppiert Gebäude und zeigt Kosten
+und fehlende Voraussetzungen. Ein Bauplatz wird zuerst als gültige oder
+ungültige Vorschau gewählt und erst über eine separate Schaltfläche bestätigt;
+Abbruch und Fehlerhinweise sind ohne Maus erreichbar. Die Spielhilfe wurde
+ergänzt.
+
+### Phase 9: Produktion, Forschung und Minimap
+
+Produktionswarteschlangen und ihr Fortschritt sind beim ausgewählten Gebäude
+sichtbar und Einträge lassen sich einzeln abbrechen. Der ausklappbare
+Statusbereich bietet auch Bauprojekte, Warteschlangen, Forschung und
+Meldungen. Die vorhandene Forschungsübersicht und Minimap sind mobil
+bedienbar; die Minimap kann ein- und ausgeklappt werden. Die existierenden
+Ressourcen- und Produktionsprüfungen bleiben maßgeblich.
+
+### Phase 10: Luftfahrzeuge
+
+Es gibt weiterhin keine implementierten Luftfahrzeuge. Deshalb konnten weder
+Flugbefehle noch Treibstoff und Flugplatzbetrieb umgesetzt oder getestet
+werden. Der Flugplatz weist weiterhin auf die ausstehenden Funktionen aus
+Update 3 hin; es wurden keine funktionslosen Touch-Schaltflächen ergänzt.
+
+### Phase 11: Einstellungen und Leistung
+
+`js/render.js`, `js/main.js`, `js/audio.js` und `js/ui.js` ergänzen eine
+automatische sowie die manuell wählbaren Grafikstufen Niedrig, Mittel und Hoch.
+Sie steuern Pixeldichte und visuelle Effekte; die automatische Stufe reagiert
+auf gemessene Bildraten, ohne Spielregeln oder KI anzupassen. Versteckte Seiten
+zeichnen nicht weiter und planen keine neue Musik. Einstellungen für Kamera-,
+Zoom- und Berührungsempfindlichkeit sowie optionales haptisches Feedback sind
+vorhanden. Ein 60-FPS-Ergebnis auf realer Hardware wurde nicht gemessen.
+
+### Phase 12: Tests und Kompatibilität
+
+- `node --test tests/*.test.js`: 29 Tests bestanden. Neue Tests in
+  `tests/update5.test.js` decken Auswahl, Mehrfachauswahl, Schwenken, Pinch,
+  Bewegungs- und Angriffsbefehle, Bauvalidierung, Minimap, Grafikautomatik
+  sowie einen Spielstand mit Touch-Befehl, Produktion und Forschung ab.
+- Browserprüfung mit simulierten 320 × 568-, 568 × 320- und 844 × 390-Viewports:
+  Menü und Befehlsbereich waren zugänglich; bei Rotation blieb die
+  Kameramitte erhalten. Simulierte Touch-Ereignisse prüften Auswahl, Bewegung,
+  Mehrfachauswahl, Pinch und bestätigten Gebäudebau. Produktion und Abbruch,
+  Spielstand-Roundtrip, Grafikstufe, Karten-/Statusschalter und Wechsel zwischen
+  Maus und Touch wurden geprüft.
+- Desktop-Browserprüfung: Einheit mit Maus ausgewählt, Angriffsbewegung mit
+  `Q` erteilt und mit `X` gestoppt. JavaScript-Syntaxprüfungen der geänderten
+  Dateien bestanden.
+
+### Noch offen
+
+Die Browserprüfung ersetzt keine Tests auf tatsächlichen Android-Geräten,
+iPhones oder iPads. Reale Safe Areas, iOS-/Android-Speicherbeschränkungen,
+Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden. Der
+Flugplatz und Luftfahrzeuge bleiben wie unter Update 3 dokumentiert unvollständig.

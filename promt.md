@@ -1036,3 +1036,373 @@ Liefere nach Abschluss jeder Phase eine Zusammenfassung der Änderungen und der 
 ## Update 4
 
 Es soll im Konfigurationsmodus Optionen geben, um eine zeit einzustellen, bei der man am Anfang nicht angegriffen werden kann. Es soll 4 Optionen geben. 1 = Sofort 2 = 10 Minuten 3 = 20 Minuten 4 = 30 Minuten.
+
+## Update 5
+
+# Entwicklungsauftrag: WARFORGE – Mobile Version
+
+## 1. Projektziel
+
+Entwickle eine vollständig spielbare mobile Version des bestehenden Echtzeitstrategiespiels **WARFORGE**.
+
+Die mobile Version soll auf Smartphones und Tablets funktionieren und ein hochwertiges, modernes RTS-Spielerlebnis bieten.
+
+Das bestehende Spiel ist die technische und spielerische Grundlage. Die mobile Version muss dieselben grundlegenden Spielmechaniken, Einheiten, Gebäude, Ressourcen, KI-Systeme und Kampfmechaniken verwenden.
+
+**Wichtig:**
+
+- Das Projekt verwendet ausschließlich JavaScript.
+- Verwende kein TypeScript.
+- Führe keine Umstellung auf TypeScript durch.
+- Behalte die bestehende Projektstruktur und den vorhandenen Tech-Stack bei.
+- Die Desktop-Version muss weiterhin vollständig funktionieren.
+- Mobile Anpassungen dürfen keine bestehenden Funktionen beschädigen.
+
+## 2. Bestehendes Projekt analysieren
+
+Bevor du mit der Entwicklung beginnst:
+
+1. Analysiere die vollständige Projektstruktur.
+2. Prüfe alle vorhandenen JavaScript-Dateien.
+3. Identifiziere die vorhandenen Spielsysteme.
+4. Analysiere die bisherige Maus- und Tastatursteuerung.
+5. Prüfe Kamera, Einheitensteuerung, Gebäudeplatzierung und Produktionssysteme.
+6. Identifiziere notwendige Anpassungen für Touchscreens.
+7. Erstelle einen technischen Umsetzungsplan.
+
+Überschreibe keine funktionierenden Systeme unnötig. Erweitere vorhandene Systeme modular.
+
+## 3. Unterstützte Geräte
+
+Die mobile Version muss unterstützen:
+
+- Android-Smartphones
+- iPhones
+- Android-Tablets
+- iPads
+- Unterschiedliche Displaygrößen
+- Unterschiedliche Bildschirmauflösungen
+- Hoch- und Querformat
+
+Bevorzugte Spielausrichtung: Querformat (Landscape).
+
+Implementiere:
+
+- Responsive Layouts
+- Dynamische Skalierung
+- Unterstützung von Safe Areas und Notches
+- Anpassung an unterschiedliche Pixeldichten
+- Vermeidung von ungewolltem Browser-Zoom
+- Vermeidung von ungewolltem Scrollen während des Spielens
+
+## 4. Mobile Touch-Steuerung
+
+Entwickle eine vollständige Touch-Steuerung.
+
+### Einheiten auswählen
+
+- Antippen einer Einheit zur Auswahl.
+- Visuelle Markierung ausgewählter Einheiten.
+- Mehrfachauswahl über einen Auswahlmodus.
+- Auswahlrahmen durch Ziehen auf der Karte.
+- Anzeige der ausgewählten Einheiten im mobilen HUD.
+
+### Bewegungsbefehle
+
+- Einheit auswählen.
+- Zielposition auf der Karte antippen.
+- Einheit bewegt sich zur gewünschten Position.
+- Zielmarker sichtbar anzeigen.
+- Mehrere Einheiten sollen sich sinnvoll verteilen.
+
+### Angriffssteuerung
+
+- Gegner durch Antippen als Angriffsziel auswählen.
+- Alternativer Angriffsmodus über das Aktionsmenü.
+- Automatische Angriffe bestehender Spielmechaniken erhalten.
+- Angriffsziele visuell kennzeichnen.
+
+### Kamerasteuerung
+
+- Ein Finger: Karte verschieben.
+- Zwei Finger: Pinch-to-Zoom.
+- Zoom um den Mittelpunkt zwischen den Fingern.
+- Doppeltippen optional zur Zentrierung.
+- Kamera innerhalb der Kartengrenzen halten.
+- Flüssige Kamerabewegungen.
+
+Verhindere Konflikte zwischen Kamerabewegung, Einheitenauswahl und Befehlen.
+
+## 5. Mobiles HUD
+
+Entwickle ein eigenständiges, responsives Mobile-HUD.
+
+### Oberer Bereich
+
+- Metall
+- Öl
+- Energie
+- Geld
+- Ressourcenentwicklung
+- Spielzeit
+- Pause und Spielmenü
+
+### Unterer Bereich
+
+Kontextabhängiges Aktionsmenü.
+
+Bei ausgewählten Einheiten:
+
+- Einheitenname und Typ
+- Lebenspunkte
+- Bewegungsbefehl
+- Angriffsmodus
+- Spezialfähigkeiten
+- Rückzug
+- Reparatur, sofern verfügbar
+
+Bei ausgewählten Gebäuden:
+
+- Gebäudeinformationen
+- Produktionsmöglichkeiten
+- Produktionswarteschlange
+- Forschungsoptionen
+- Reparaturstatus
+
+### Baumenü
+
+- Gebäude nach Kategorien sortieren.
+- Gebäude mit Icon und Kosten anzeigen.
+- Voraussetzungen anzeigen.
+- Nicht verfügbare Gebäude kennzeichnen.
+- Gebäude auswählen und auf der Karte platzieren.
+- Platzierung bestätigen oder abbrechen.
+- Ungültige Baupositionen markieren.
+
+### Minimap
+
+- Eigene Einheiten anzeigen.
+- Eigene Gebäude anzeigen.
+- Aufgedeckte gegnerische Einheiten anzeigen.
+- Kamerasichtbereich darstellen.
+- Antippen zur Navigation.
+- Ein- und ausklappbare Darstellung.
+
+## 6. Produktion und Gebäudeverwaltung
+
+Alle vorhandenen Produktionssysteme müssen mobil vollständig funktionieren.
+
+Dazu gehören sämtliche im bestehenden WARFORGE-Projekt implementierten Produktionsgebäude, insbesondere:
+
+- Kaserne
+- Panzerfabrik
+- Flugplatz
+- Munitionsfabrik
+- Forschungslabor
+
+Funktionen:
+
+- Einheiten produzieren.
+- Produktionswarteschlangen verwalten.
+- Produktion abbrechen.
+- Produktionsfortschritt anzeigen.
+- Ressourcenbedarf anzeigen.
+- Gebäude reparieren.
+- Forschung starten und verwalten.
+
+Bestehende Ressourcenregeln und Produktionsvoraussetzungen müssen erhalten bleiben.
+
+## 7. Luftfahrzeuge
+
+Alle vorhandenen Luftfahrzeuge müssen mobil steuerbar sein.
+
+Implementiere:
+
+- Auswahl durch Antippen.
+- Bewegungsbefehle.
+- Angriffsmodus.
+- Rückkehr zum Flugplatz.
+- Treibstoffanzeige.
+- Lebenspunkteanzeige.
+- Spezialbefehle.
+- Transportbefehle, sofern vorhanden.
+
+## 8. Performance-Optimierung
+
+Optimiere WARFORGE für mobile Hardware.
+
+Berücksichtige:
+
+- Rendering
+- Animationen
+- Partikeleffekte
+- Schatten
+- Pathfinding
+- KI-Berechnungen
+- Einheitenverwaltung
+- Speicherverbrauch
+
+Anforderungen:
+
+- Zielwert 60 FPS auf geeigneten Geräten.
+- Automatische Anpassung der Grafikqualität.
+- Vermeidung unnötiger Hintergrundberechnungen.
+- Vermeidung von Memory Leaks.
+
+Grafikeinstellungen:
+
+- Niedrig
+- Mittel
+- Hoch
+
+## 9. Technische Umsetzung
+
+**JavaScript ist verbindlich.**
+
+Verwende:
+
+- JavaScript
+- Die vorhandene Rendering-Engine des Projekts
+- Die vorhandenen Spielsysteme
+- HTML5 und CSS3 für die Benutzeroberfläche
+
+Keine Umstellung auf TypeScript.
+
+Neue Module können bei Bedarf beispielsweise folgende Aufgaben übernehmen:
+
+- `MobileInputController.js`
+- `TouchGestureSystem.js`
+- `MobileCameraController.js`
+- `MobileHUD.js`
+- `MobileBuildMenu.js`
+- `MobileUnitPanel.js`
+- `ResponsiveLayoutManager.js`
+- `DevicePerformanceManager.js`
+
+Die Dateinamen und Modulstruktur müssen an das bestehende Projekt angepasst werden.
+
+Die mobile Steuerung soll dieselben Spielsysteme verwenden wie die Desktop-Steuerung.
+
+Vermeide doppelte Implementierungen von Spielmechaniken.
+
+## 10. Desktop- und Mobile-Kompatibilität
+
+Implementiere eine automatische Erkennung der verfügbaren Eingabemöglichkeiten.
+
+- Maus und Tastatur: Desktop-Steuerung.
+- Touchscreen: Mobile-Steuerung.
+- Touchscreen und Maus: Beide Eingabearten unterstützen.
+
+Verwende möglichst Pointer Events, um Maus- und Touch-Eingaben einheitlich zu behandeln.
+
+Ein Wechsel zwischen den Eingabearten darf keinen Spielzustand zurücksetzen.
+
+## 11. Mobile Menüs und Einstellungen
+
+### Hauptmenü
+
+- Neues Spiel
+- Spiel laden
+- Einstellungen
+- Steuerung
+- Zurück zum Spiel
+
+### Einstellungen
+
+- Musiklautstärke
+- Soundeffekte
+- Grafikqualität
+- Steuerungsempfindlichkeit
+- Kamerageschwindigkeit
+- Zoomgeschwindigkeit
+- Haptisches Feedback, sofern unterstützt
+
+### Ingame-Menü
+
+- Spiel fortsetzen
+- Spiel speichern
+- Spiel laden
+- Einstellungen
+- Spiel neu starten
+- Hauptmenü
+
+## 12. Speichern und Laden
+
+Die mobile Version muss mit dem vorhandenen Speichersystem kompatibel sein.
+
+Prüfe, ob das bestehende System für mobile Browser geeignet ist.
+
+Bei Bedarf IndexedDB verwenden.
+
+Spielstände müssen vollständig erhalten bleiben:
+
+- Ressourcen
+- Einheiten
+- Gebäude
+- Produktionswarteschlangen
+- Forschungsfortschritt
+- Spielzustand
+
+## 13. Tests
+
+Erstelle und erweitere Tests für:
+
+- Touch-Auswahl
+- Mehrfachauswahl
+- Kamerabewegung
+- Pinch-to-Zoom
+- Bewegungsbefehle
+- Angriffssteuerung
+- Gebäudeplatzierung
+- Baumenü
+- Produktionsverwaltung
+- Minimap
+- Bildschirmrotation
+- Responsive Layouts
+- Desktop-Kompatibilität
+
+Führe alle Tests tatsächlich aus.
+
+Erfinde keine Testergebnisse.
+
+## 14. Entwicklungsphasen
+
+Arbeite schrittweise:
+
+1. Analyse des bestehenden WARFORGE-Projekts.
+2. Technische Planung.
+3. Responsive Layout und Geräteerkennung.
+4. Touch-Eingabesystem.
+5. Mobile Kamerasteuerung.
+6. Einheiten- und Gebäudeauswahl.
+7. Bewegungs- und Angriffssteuerung.
+8. Mobile HUD und Baumenü.
+9. Produktionsverwaltung und Minimap.
+10. Luftfahrzeugsteuerung.
+11. Performance-Optimierung.
+12. Tests und Fehlerbehebung.
+
+Aktualisiere nach jeder Phase die Datei `DEVELOPMENT_STATUS.md`.
+
+Dokumentiere implementierte Funktionen, geänderte Dateien, Testergebnisse und offene Aufgaben.
+
+## 15. Verbindliche Qualitätsanforderungen
+
+- Ausschließlich JavaScript verwenden.
+- Keine TypeScript-Dateien erstellen.
+- Keine funktionierenden Desktop-Systeme unnötig überschreiben.
+- Keine Platzhalter für zentrale Spielfunktionen.
+- Keine rein optischen Buttons ohne Funktion.
+- Keine doppelte Implementierung bestehender Spielmechaniken.
+- Mobile und Desktop müssen parallel funktionieren.
+- Alle neuen Funktionen müssen vollständig integriert und getestet werden.
+
+## 16. Abschließendes Ziel
+
+Das Ergebnis soll eine vollwertige mobile Version von WARFORGE sein.
+
+WARFORGE soll sich auf Smartphones und Tablets wie ein professionelles Echtzeitstrategiespiel bedienen lassen.
+
+Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
+
+**Beginne zunächst ausschließlich mit der Analyse des bestehenden Projekts und erstelle einen konkreten technischen Umsetzungsplan. Implementiere noch keine umfangreichen Änderungen, bevor die Analyse abgeschlossen ist.**

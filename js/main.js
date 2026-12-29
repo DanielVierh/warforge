@@ -9,26 +9,71 @@ class App {
     this.settings = this.loadSettings();
     this.audio = new AudioEngine();
     this.audio.setSettings(this.settings);
+    this.touchMode = window.matchMedia('(pointer: coarse)').matches;
+    document.documentElement.classList.toggle('touch-ui', this.touchMode);
     this.game = null; this.running = false; this.paused = false; this.speed = 1; this.acc = 0;
     this.last = performance.now(); this.frame = 0; this.engT = 0; this.engLevel = 0;
     this.lastCfg = { mode: 'free', difficulty: 'medium' };
     this.campaignProgress = 0;
     try { this.campaignProgress = clamp(parseInt(localStorage.getItem('warforge.campaign') || '0', 10) || 0, 0, MISSIONS.length - 1); } catch (e) { /* ignorieren */ }
     this.renderer = new Renderer(this.canvas, null);
+    this.autoQuality = this.touchMode ? 'medium' : 'high';
+    this.qualityTime = 0; this.qualityFrames = 0; this.qualityGood = 0;
+    this.applyGraphics();
     this.ui = new UI(this);
+    this.touch = new TouchController(this);
+    this.canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') this.setTouchMode(false);
+    });
     this.ui.show('main');
-    window.addEventListener('resize', () => { this.renderer.resize(); if (this.game) this.renderer.clampCam(); });
+    window.addEventListener('resize', () => this.resizeViewport());
     window.addEventListener('keydown', () => this.audio.init(), { once: true });
     requestAnimationFrame(t => this.loop(t));
   }
 
   loadSettings() {
-    const def = { sfx: true, music: true, sfxVol: 0.7, musicVol: 0.5, edge: true };
+    const def = { sfx: true, music: true, sfxVol: 0.7, musicVol: 0.5, edge: true, graphics: 'auto', cameraSpeed: 1, zoomSpeed: 1, touchSensitivity: 1, haptic: false };
     try { return Object.assign(def, JSON.parse(localStorage.getItem('warforge.settings') || '{}')); } catch (e) { return def; }
   }
   saveSettings() {
     try { localStorage.setItem('warforge.settings', JSON.stringify(this.settings)); } catch (e) { /* ignorieren */ }
     this.audio.setSettings(this.settings);
+  }
+
+  resizeViewport() {
+    const r = this.renderer, v = r.view;
+    const center = r.g && v ? r.toWorld((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2) : null;
+    r.resize();
+    if (center) r.centerOn(center.x, center.y);
+  }
+
+  applyGraphics() {
+    const quality = this.settings.graphics === 'auto' ? this.autoQuality : this.settings.graphics;
+    if (this.renderer.quality === quality) return;
+    this.renderer.quality = quality;
+    this.resizeViewport();
+  }
+
+  sampleQuality(dt) {
+    if (this.settings.graphics !== 'auto' || dt <= 0 || dt > 0.25) return;
+    this.qualityTime += dt; this.qualityFrames++;
+    if (this.qualityTime < 5) return;
+    const fps = this.qualityFrames / this.qualityTime;
+    const levels = ['low', 'medium', 'high'], current = levels.indexOf(this.autoQuality);
+    if (fps < 45 && current > 0) { this.autoQuality = levels[current - 1]; this.qualityGood = 0; }
+    else if (fps >= 58 && current < 2) {
+      if (++this.qualityGood >= 3) { this.autoQuality = levels[current + 1]; this.qualityGood = 0; }
+    } else this.qualityGood = 0;
+    this.qualityTime = 0; this.qualityFrames = 0;
+    this.applyGraphics();
+  }
+
+  setTouchMode(enabled) {
+    if (this.touchMode === enabled) return;
+    this.touchMode = enabled;
+    document.documentElement.classList.toggle('touch-ui', enabled);
+    this.resizeViewport();
+    this.ui.cardSig = '';
   }
 
   attach(g) {
@@ -41,8 +86,10 @@ class App {
     g.hooks.ping = (x, y) => ui.ping(x, y);
     g.hooks.end = r => this.onEnd(r);
     ui.resetForGame();
+    this.touch.reset();
     document.getElementById('hud').classList.remove('hidden');
     ui.show(null);
+    this.resizeViewport();
     this.running = true; this.paused = false; this.speed = 1; this.acc = 0; this.ended = false;
     this.renderer.cam.zoom = 1.15;
     const hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq');
@@ -101,8 +148,10 @@ class App {
     requestAnimationFrame(t => this.loop(t));
     const dt = Math.min(0.1, (ts - this.last) / 1000);
     this.last = ts;
+    if (document.hidden) { this.audio.setEngine(0); return; }
     const g = this.game;
     if (!g) return;
+    if (this.running && !this.paused) this.sampleQuality(dt);
     if (this.running && !this.paused) {
       this.acc += dt * this.speed;
       let n = 0;
@@ -127,7 +176,7 @@ class App {
     this.audio.setEngine(this.paused ? 0 : this.engLevel);
     r.draw(ui.drawOpts());
     this.frame++;
-    if (this.frame % 2 === 0) r.drawMinimap(document.getElementById('minimap'), ui.pings, performance.now() / 1000);
+    if (this.frame % 2 === 0 && (!this.touchMode || !ui.$('leftpanel').classList.contains('mobile-closed'))) r.drawMinimap(document.getElementById('minimap'), ui.pings, performance.now() / 1000);
     ui.tickHUD(dt);
   }
 }

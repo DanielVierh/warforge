@@ -283,3 +283,40 @@ canvas#game, #minimap { touch-action: none; }
   .touch-ui #objectives { left: 84px; }
   .touch-ui #selinfo .stats { display: none; }
 }
+
+/* ---------- Metall-Look: dunkler Stahl mit Gold-Zierleisten (nach Referenzbild) ---------- */
+:root { --bg: #14181c; --bg2: #1c2127; --line: #4a5560; --gold: #a8801f; --txt: #dde3e8; --dim: #929ea9; }
+* { scrollbar-color: #5a6672 #12161a; }
+::-webkit-scrollbar-thumb { background: #5a6672; }
+::-webkit-scrollbar-track { background: #12161a; }
+#topbar { background: linear-gradient(#2e353d, #171b20); border-bottom: 2px solid var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1); }
+#leftpanel, #rightpanel { background: linear-gradient(#22282f, #12161a); }
+#leftpanel { border-right: 2px solid var(--gold); }
+#rightpanel { border-left: 2px solid var(--gold); }
+#bottompanel { background: linear-gradient(#242b32, #12161a); border-top: 2px solid var(--gold); }
+#selinfo, #cmdcard { border-color: #3a444d; }
+.res { background: linear-gradient(#12161a, #0a0d10); border: 1px solid #6a5522; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(227,168,31,.14), inset 0 2px 6px rgba(0,0,0,.75); }
+.tbtn, .opt, #cmdtabs button, .btn.sec { background: linear-gradient(#3b444e, #1e242a); border-color: #56616c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.tbtn:hover, .opt:hover, .btn.sec:hover { background: linear-gradient(#4a5662, #262d35); border-color: var(--accent); }
+.opt.sel { background: linear-gradient(#7a6424, #463a14); border-color: var(--accent); }
+#cmdtabs button.act { background: linear-gradient(#4a5662, #2b333b); }
+.btn { background: linear-gradient(#53606c, #29313a); border: 1px solid #9a7a26; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 2px 4px rgba(0,0,0,.5); }
+.btn:hover { background: linear-gradient(#6a7a88, #34404b); border-color: var(--accent); }
+.cbtn { background: linear-gradient(#343d46, #1a1f25); border: 1px solid #56616c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(0,0,0,.5); }
+.cbtn:hover { border-color: var(--accent); background: linear-gradient(#414c57, #222830); }
+.cbtn.act { border-color: #58ff7a; box-shadow: 0 0 8px #58ff7a66, inset 0 1px 0 rgba(255,255,255,.12); }
+.row, .mission, .slot, .tech { background: rgba(0,0,0,.35); border-color: #3a444d; }
+.row:hover, .mission:hover { border-color: var(--accent); }
+.tech.done { background: #1b2e22; }
+.tech button { background: linear-gradient(#4a5662, #2b333b); border-color: #6a7a88; }
+#minimap { border: 2px solid var(--gold); box-shadow: 0 0 0 2px #0a0d10, 0 0 12px rgba(0,0,0,.8); }
+#startpick { border-color: var(--gold); }
+.panel { background: linear-gradient(#272e36, #14181c); border: 2px solid var(--gold); box-shadow: 0 12px 50px #000c, inset 0 1px 0 rgba(255,255,255,.1); }
+.screen.bg { background: radial-gradient(ellipse at center, rgba(28,34,40,.88), rgba(5,7,9,.97)); }
+#rightpanel h4 { border-bottom-color: var(--gold); }
+.qitems img, #selinfo .multi div, #selinfo img { border-color: #56616c; }
+#objectives, #hint, #tooltip { background: rgba(10,13,16,.88); }
+.touch-ui #leftpanel { background: rgba(18, 22, 26, .88); }
+.touch-ui #touchbar { background: rgba(18, 22, 26, .94); }
+.touch-ui #touchbar button, .tech-close, #mobile-command-close { background: linear-gradient(#3b444e, #1e242a); }

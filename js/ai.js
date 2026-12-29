@@ -1,5 +1,5 @@
 'use strict';
-/* Computergegner: gleiche Wirtschaftsregeln wie der Spieler, nur automatisierte Entscheidungen */
+/* Computergegner: automatisierte Entscheidungen und schwierigkeitsabhängige Produktionsgeschwindigkeit */
 
 const RESEARCH_PRIORITY = ['eco1', 'weapons1', 'armor1', 'at_inf', 'prod1', 'weapons2', 'eco2', 'armor2', 'fortify', 'heavy', 'artillery', 'prod2', 'sniper', 'weapons3', 'armor3', 'eco2', 'bldhp'];
 

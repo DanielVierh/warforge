@@ -62,7 +62,8 @@ class UI {
       <div style="max-width:720px;line-height:1.55;color:#b9c6ac">Baue von der Kommandozentrale aus Kraftwerke, Minen auf Metallvorkommen und Raffinerien auf Ölvorkommen.
       Sammler fahren Rohstoffe zu Abgabestellen. Bilde in Kaserne und Panzerfabrik Einheiten aus, erforsche Verbesserungen im Forschungslabor
       und zerstöre die gegnerische Kommandozentrale. Energiemangel verlangsamt Produktion, Förderung und Türme.
-      Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.</div>
+      Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.
+      Auf „Leicht“ produziert die KI Kampfeinheiten mit 30 % geringerer Geschwindigkeit.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>

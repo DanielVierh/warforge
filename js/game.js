@@ -793,7 +793,8 @@ class Game {
   updateProduction(b, p, dt) {
     if (!b.queue.length) return;
     const q = b.queue[0], d = UNITS[q.type];
-    q.t += dt * p.eff;
+    const rate = p.ai && q.type !== 'worker' ? (p.ai.d.militaryProductionRate ?? 1) : 1;
+    q.t += dt * p.eff * rate;
     if (q.t >= d.time * p.mods.prod) {
       const pos = this.findSpawn(b);
       if (!pos) { q.t = d.time * p.mods.prod; return; }

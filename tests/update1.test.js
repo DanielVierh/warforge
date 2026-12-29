@@ -143,3 +143,39 @@ test('new survival difficulties affect the actual first wave size', () => {
   const sizes = ['veryEasy', 'easy', 'medium', 'hard', 'veryHard'].map(waveSize);
   for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] > sizes[i - 1], sizes);
 });
+
+test('easy AI produces combat units 30% slower without changing other production', () => {
+  for (const difficulty of ['veryEasy', 'easy', 'medium', 'hard', 'veryHard']) {
+    const g = game(3, difficulty);
+    for (const type of ['rifle', 'jeep', 'worker']) {
+      for (const owner of [0, 1]) {
+        const p = g.players[owner];
+        p.eff = 0.5;
+        const b = { queue: [{ type, t: 0 }] };
+        g.updateProduction(b, p, 2);
+        const expected = owner === 1 && difficulty === 'easy' && type !== 'worker' ? 0.7 : 1;
+        close(b.queue[0].t, expected);
+      }
+    }
+  }
+});
+
+test('easy AI keeps reduced combat production after loading a game', () => {
+  const g = game(3, 'easy');
+  const b = g.addBuilding('barracks', 1, 25, 25, true);
+  b.queue.push({ type: 'rifle', t: 1 });
+  const restored = Game.restore(JSON.parse(JSON.stringify(g.serialize())));
+  const barracks = restored.buildings.find(building => building.id === b.id);
+  const p = restored.players[1];
+  const before = barracks.queue[0].t;
+  restored.updateProduction(barracks, p, 2);
+  close(barracks.queue[0].t - before, 2 * p.eff * 0.7);
+});
+
+test('campaign missions using easy difficulty receive the same adjustment', () => {
+  const g = new Game({ mode: 'campaign', mission: 'm1', size: 'small', seed: 1101, startIndex: 0 });
+  const b = { queue: [{ type: 'rifle', t: 0 }] };
+  const p = g.players[1];
+  g.updateProduction(b, p, 2);
+  close(b.queue[0].t, 2 * p.eff * 0.7);
+});

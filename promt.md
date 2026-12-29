@@ -522,3 +522,9 @@ Priorisiere Spielbarkeit, strategische Tiefe, intuitive Steuerung und eine hochw
 
 - Im Spielkonfigurator sollen auch Optionen rein, wie viele ressourcen es geben soll.
 - Es soll insgesamt 5 optionen geben, wobei die 3. die jetzige Ist Zustand ist. 1 = sehr wenige Ressourcen und sehr wenig Vorkommen pro Quelle. 2 = wenige Ressourcen und wenig Vorkommen pro Quelle. 3 = wie gegenwärtig. 4 = viele Ressourcen und sehr viel Vorkommen pro Quelle. 5 = sehr viele Ressourcen und unendlich Vorkommen pro Quelle.
+
+## Update 2
+
+**KI**
+
+- Leicht soll 30% leichter sein als gegenwärtig

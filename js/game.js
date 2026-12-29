@@ -44,7 +44,7 @@ class Game {
     this.cfg = cfg;
     this.time = 0; this.nextId = 1;
     this.mission = cfg.mission ? MISSIONS.find(m => m.id === cfg.mission) : null;
-    this.map = new GameMap(MAP_SIZES[cfg.size], cfg.seed, 4);
+    this.map = new GameMap(MAP_SIZES[cfg.size], cfg.seed, 4, cfg.resources);
     this.W = this.map.W; this.H = this.map.H;
     this.units = []; this.buildings = []; this.byId = new Map();
     this.projectiles = []; this.particles = []; this.decals = []; this.markers = [];
@@ -777,10 +777,10 @@ class Game {
       const f = p.eff * p.mods.eco * dt;
       this.addRes(p, 'money', 1.8 * f); this.addRes(p, 'metal', 0.5 * f);
     } else if (d.node && b.node && b.node.amount > 0) {
-      const amt = Math.min(b.node.amount, d.rate * p.eff * p.mods.eco * dt);
-      b.node.amount -= amt;
+      const amt = Math.min(b.node.unlimited ? Infinity : b.node.amount, d.rate * p.eff * p.mods.eco * dt);
+      if (!b.node.unlimited) b.node.amount -= amt;
       if (d.node === 'metal') { this.addRes(p, 'metal', amt); this.addRes(p, 'money', amt * 0.35); }
-      else { this.addRes(p, 'oil', amt); this.addRes(p, 'money', amt * 0.9); }
+      else { this.addRes(p, 'oil', amt); this.addRes(p, 'money', amt * 1.17); }
       b.active = true;
       if (this.fx && d.node === 'oil' && Math.random() < dt * 2) this.fxSmoke(b.x + 16, b.y - 30, '#222');
     } else if (d.node) b.active = false;
@@ -1277,8 +1277,9 @@ class Game {
       this.checkStall(u, dt, false);
     } else if (h.phase === 'gather') {
       u.angle += clamp(angDiff(u.angle, Math.atan2(node.y - u.y, node.x - u.x)), -8 * dt, 8 * dt);
-      const amt = Math.min(node.amount, 6 * p.mods.eco * dt, cap - h.carry);
-      node.amount -= amt; h.carry += amt;
+      const amt = Math.min(node.unlimited ? Infinity : node.amount, 6 * p.mods.eco * dt, cap - h.carry);
+      if (!node.unlimited) node.amount -= amt;
+      h.carry += amt;
       if (this.fx && Math.random() < dt * 8) this.addP({ k: 'spark', x: node.x + (Math.random() - 0.5) * 40, y: node.y + (Math.random() - 0.5) * 40, vx: 0, vy: -25, life: 0.35, max: 0.35, size: 2, col: h.type === 'metal' ? '#d0d6dc' : '#222', z: 0 });
       if (h.carry >= cap - 0.01 || node.amount <= 0) { h.phase = 'drop'; u.path = null; }
     } else if (h.phase === 'drop') {
@@ -1286,7 +1287,7 @@ class Game {
       if (!b) { this.stopUnit(u); return; }
       if (this.distTo(u, b) <= TS * 1.1) {
         if (h.type === 'metal') { this.addRes(p, 'metal', h.carry); this.addRes(p, 'money', h.carry * 0.3); }
-        else { this.addRes(p, 'oil', h.carry); if (b.type === 'refinery') this.addRes(p, 'money', h.carry * 0.5); }
+        else { this.addRes(p, 'oil', h.carry); if (b.type === 'refinery') this.addRes(p, 'money', h.carry * 0.65); }
         h.carry = 0; h.phase = 'go'; u.path = null; u.pgoal = { x: node.x, y: node.y }; this.requestPath(u);
         this.hooks.sfx('coin', u.x, u.y, 0.5);
         return;
@@ -1312,7 +1313,7 @@ class Game {
     const w = this.wave;
     w.n++;
     w.next = Math.max(45, 85 - w.n * 3);
-    let budget = (260 + w.n * 190) * ({ easy: 0.75, medium: 1, hard: 1.3 }[this.cfg.difficulty] || 1);
+    let budget = (260 + w.n * 190) * ({ veryEasy: 0.5, easy: 0.75, medium: 1, hard: 1.3, veryHard: 1.8 }[this.cfg.difficulty] || 1);
     const opts = WAVE_UNITS.filter(o => o.min <= w.n);
     const total = opts.reduce((a, o) => a + o.w, 0);
     // Zufälliger Rand-Spawnpunkt, möglichst weit von der Spielerbasis

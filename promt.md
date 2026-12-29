@@ -17,6 +17,7 @@ Ziel ist es, Ressourcen abzubauen, eine leistungsfähige Basis aufzubauen, eine 
 Das Spiel läuft in Echtzeit.
 
 Der Spieler muss:
+
 - Gebäude errichten und strategisch platzieren.
 - Ressourcen sammeln und verwalten.
 - Infanterieeinheiten ausbilden.
@@ -31,6 +32,7 @@ Der Spieler muss:
 Entwickle eine detaillierte 2D-Spielwelt mit einer isometrischen oder leicht schrägen Top-Down-Perspektive.
 
 Grafischer Stil:
+
 - Realistischer, aber leicht stilisierter Militär-Look.
 - Kleine animierte Soldaten und Militärfahrzeuge.
 - Unterschiedliche Geländetypen.
@@ -42,6 +44,7 @@ Grafischer Stil:
 Die Karte soll deutlich größer sein als der sichtbare Bildschirmbereich.
 
 Implementiere:
+
 - Kamerabewegung mit WASD oder Pfeiltasten.
 - Zoomen mit dem Mausrad.
 - Minimap zur Orientierung.
@@ -57,18 +60,22 @@ Es soll mehrere Ressourcen geben, die der Spieler auf der Karte finden und abbau
 Implementiere folgende Ressourcen:
 
 **Metall**
+
 - Wird für Gebäude, Panzer und schwere Militärtechnik benötigt.
 - Wird durch Metallminen oder Förderanlagen gewonnen.
 
 **Öl**
+
 - Wird für Fahrzeuge, Panzer und Treibstoff benötigt.
 - Kann an Ölvorkommen gefördert werden.
 
 **Energie**
+
 - Wird durch Kraftwerke produziert.
 - Wird für den Betrieb bestimmter Gebäude benötigt.
 
 **Geld**
+
 - Wird durch Ressourcenverarbeitung und bestimmte Wirtschaftsgebäude erwirtschaftet.
 - Dient als zusätzliche Bau- und Produktionsressource.
 
@@ -83,6 +90,7 @@ Zeige alle aktuellen Ressourcen übersichtlich in einer permanent sichtbaren Ben
 Der Spieler soll unterschiedliche Gebäude bauen können.
 
 Jedes Gebäude hat:
+
 - Einen Kaufpreis.
 - Eine Bauzeit.
 - Eine bestimmte Funktion.
@@ -93,40 +101,50 @@ Jedes Gebäude hat:
 Implementiere mindestens folgende Gebäude:
 
 **Kommandozentrale**
+
 - Hauptgebäude der Basis.
 - Ermöglicht den Bau weiterer Gebäude.
 - Produziert grundlegende Ressourcen.
 - Wenn sie zerstört wird, verliert der Spieler die Partie.
 
 **Kaserne**
+
 - Produziert Infanterieeinheiten.
 - Ermöglicht die Ausbildung verschiedener Soldatentypen.
 
 **Panzerfabrik**
+
 - Produziert Panzer und Militärfahrzeuge.
 
 **Metallmine**
+
 - Fördert Metall aus nahegelegenen Vorkommen.
 
 **Ölraffinerie**
+
 - Fördert und verarbeitet Öl.
 
 **Kraftwerk**
+
 - Produziert Energie.
 
 **Forschungslabor**
+
 - Ermöglicht technologische Verbesserungen.
 - Schaltet stärkere Einheiten und Gebäude frei.
 
 **Verteidigungsturm**
+
 - Greift gegnerische Einheiten automatisch an.
 - Unterschiedliche Waffen und Reichweiten.
 
 **Radarstation**
+
 - Erhöht die Sichtweite.
 - Deckt gegnerische Aktivitäten auf.
 
 **Reparaturstation**
+
 - Repariert beschädigte Fahrzeuge und Gebäude.
 
 Gebäude müssen frei auf geeigneten Flächen platziert werden können. Verhindere, dass Gebäude sich gegenseitig überschneiden oder auf unzulässigem Gelände gebaut werden.
@@ -142,56 +160,67 @@ Es soll verschiedene Einheitentypen geben, die jeweils eigene Eigenschaften und 
 Erstelle folgende Soldatentypen:
 
 **Standard-Soldat**
+
 - Günstig und schnell produzierbar.
 - Bewaffnet mit einem Sturmgewehr.
 - Effektiv gegen andere Infanterie.
 
 **Maschinengewehrschütze**
+
 - Hohe Feuerrate.
 - Besonders effektiv gegen Infanterie.
 - Langsame Bewegung.
 
 **Panzerabwehrsoldat**
+
 - Ausgerüstet mit einer Panzerabwehrwaffe.
 - Hoher Schaden gegen Fahrzeuge.
 - Schwach gegen Infanterie.
 
 **Scharfschütze**
+
 - Große Angriffsreichweite.
 - Hoher Einzelschaden.
 - Langsame Feuerrate.
 
 **Sanitäter**
+
 - Kann verbündete Infanterie heilen.
 - Verursacht keinen oder nur minimalen Schaden.
 
 ### Militärfahrzeuge
 
 **Leichter Jeep**
+
 - Sehr schnell.
 - Günstig.
 - Ideal zur Aufklärung.
 
 **Schützenpanzer**
+
 - Transportiert Infanterie.
 - Kann gegnerische Soldaten angreifen.
 
 **Mittlerer Kampfpanzer**
+
 - Hohe Panzerung.
 - Starke Kanone.
 - Effektiv gegen Gebäude und Fahrzeuge.
 
 **Schwerer Kampfpanzer**
+
 - Sehr hohe Lebenspunkte.
 - Hoher Schaden.
 - Teuer und langsam.
 
 **Artillerie**
+
 - Große Angriffsreichweite.
 - Hoher Flächenschaden.
 - Schwach im Nahkampf.
 
 Jede Einheit benötigt:
+
 - Lebenspunkte.
 - Angriffsschaden.
 - Angriffsreichweite.
@@ -227,6 +256,7 @@ Einheiten müssen Hindernissen ausweichen und dürfen nicht einfach durch Gebäu
 Entwickle ein dynamisches Echtzeit-Kampfsystem.
 
 Wichtige Funktionen:
+
 - Automatische Zielerkennung innerhalb der Reichweite.
 - Unterschiedliche Waffen und Schadensarten.
 - Panzerung und Schadensreduktion.
@@ -246,6 +276,7 @@ Berücksichtige unterschiedliche taktische Eigenschaften der Einheiten.
 Implementiere einen computergesteuerten Gegner.
 
 Der Gegner soll eigenständig:
+
 - Ressourcen abbauen.
 - Seine Basis erweitern.
 - Gebäude bauen.
@@ -271,6 +302,7 @@ Der Gegner darf nicht einfach unendlich viele Ressourcen besitzen. Er muss diese
 Implementiere einen Technologiebaum.
 
 Der Spieler kann durch Forschung:
+
 - Waffen verbessern.
 - Panzerung erhöhen.
 - Produktionszeiten reduzieren.
@@ -289,6 +321,7 @@ Entwickle ein professionelles RTS-Interface.
 Die Benutzeroberfläche soll folgende Bereiche enthalten:
 
 **Obere Leiste:**
+
 - Metallbestand.
 - Ölbestand.
 - Energieproduktion und Verbrauch.
@@ -297,10 +330,12 @@ Die Benutzeroberfläche soll folgende Bereiche enthalten:
 - Optional: Bevölkerungs- und Einheitenlimit.
 
 **Linker Bereich:**
+
 - Minimap.
 - Übersicht über die Basis.
 
 **Unterer Bereich:**
+
 - Aktuell ausgewählte Einheit oder Gebäude.
 - Informationen über Lebenspunkte.
 - Produktionsmöglichkeiten.
@@ -308,6 +343,7 @@ Die Benutzeroberfläche soll folgende Bereiche enthalten:
 - Forschungsoptionen.
 
 **Rechter Bereich:**
+
 - Produktionswarteschlangen.
 - Aktuelle Bauprojekte.
 - Benachrichtigungen.
@@ -319,17 +355,20 @@ Das Interface soll modern, übersichtlich und im Stil eines militärischen Strat
 Implementiere zunächst folgende Spielmodi:
 
 **Freies Spiel**
+
 - Spieler gegen KI.
 - Unterschiedliche Kartengrößen.
 - Unterschiedliche Schwierigkeitsgrade.
 - Freie Wahl der Startposition.
 
 **Überlebensmodus**
+
 - Gegnerische Angriffswellen.
 - Jede Welle wird stärker.
 - Ziel ist es, möglichst lange zu überleben.
 
 **Kampagnenmodus**
+
 - Mehrere Missionen.
 - Unterschiedliche Missionsziele.
 - Steigender Schwierigkeitsgrad.
@@ -337,12 +376,15 @@ Implementiere zunächst folgende Spielmodi:
 ## 12. Sieg- und Niederlagebedingungen
 
 Sieg:
+
 - Die gegnerische Kommandozentrale wird zerstört.
 
 Niederlage:
+
 - Die eigene Kommandozentrale wird zerstört.
 
 Im Überlebensmodus:
+
 - Überlebe möglichst viele Angriffswellen.
 
 Zeige nach jeder Partie einen Ergebnisbildschirm mit Spielzeit, zerstörten Einheiten und gesammelten Ressourcen.
@@ -352,6 +394,7 @@ Zeige nach jeder Partie einen Ergebnisbildschirm mit Spielzeit, zerstörten Einh
 Entwickle das Spiel als echte Browseranwendung.
 
 Bevorzugte Technologien:
+
 - HTML5.
 - CSS3.
 - JavaScript oder TypeScript.
@@ -360,6 +403,7 @@ Bevorzugte Technologien:
 - Canvas für die Spielwelt.
 
 Anforderungen:
+
 - Das Spiel muss direkt im Browser laufen.
 - Keine Installation erforderlich.
 - Saubere und modulare Codearchitektur.
@@ -372,6 +416,7 @@ Anforderungen:
 ## 14. Sound und visuelle Effekte
 
 Implementiere:
+
 - Hintergrundmusik im militärischen Strategiespiel-Stil.
 - Geräusche beim Bauen.
 - Waffen- und Schussgeräusche.
@@ -405,6 +450,7 @@ Verwende zunächst selbst erstellte oder lizenzfreie Grafiken. Wenn keine passen
 Arbeite in mehreren Entwicklungsphasen:
 
 **Phase 1 – Spielgrundlage**
+
 - Spielwelt.
 - Kamera.
 - Kartenbewegung.
@@ -413,24 +459,28 @@ Arbeite in mehreren Entwicklungsphasen:
 - Gebäudeplatzierung.
 
 **Phase 2 – Wirtschaft**
+
 - Ressourcenabbau.
 - Produktionsgebäude.
 - Ressourcenverwaltung.
 - Bauzeiten.
 
 **Phase 3 – Militär**
+
 - Infanterie.
 - Panzer.
 - Bewegungssteuerung.
 - Kampfsystem.
 
 **Phase 4 – Gegner**
+
 - KI-Basis.
 - Ressourcenmanagement.
 - Einheitenproduktion.
 - Angriffsverhalten.
 
 **Phase 5 – Erweiterungen**
+
 - Forschung.
 - Minimap.
 - Sound.
@@ -438,6 +488,7 @@ Arbeite in mehreren Entwicklungsphasen:
 - Spielmodi.
 
 **Phase 6 – Qualitätssicherung**
+
 - Fehler beheben.
 - Performance optimieren.
 - Spielmechaniken testen.
@@ -456,3 +507,18 @@ Das Endergebnis soll ein optisch ansprechendes, voll funktionsfähiges Echtzeit-
 Der Spieler soll eine Basis errichten, Rohstoffe fördern, Soldaten ausbilden, Panzer produzieren, eine Armee aufbauen und gegen einen intelligenten Gegner kämpfen können.
 
 Priorisiere Spielbarkeit, strategische Tiefe, intuitive Steuerung und eine hochwertige visuelle Präsentation.
+
+## Update 1
+
+**Geld:**
+
+- Öl Förderung soll extra Geld produzieren. 30% mehr als gegenwärtig.
+
+**KI**
+
+- Neue Schwierigkeits Modi: Sehr leicht und sehr schwer. Bei sehr leicht sollen von der KI nur sehr wenige Einheiten produziert werden und eher nur infantrie. Damit sollen neue Spieler einfacher ins Spiel reinkommen. Sehr schwer entsprechend um einiges schwerer als schwer.
+
+**Ressourcen**
+
+- Im Spielkonfigurator sollen auch Optionen rein, wie viele ressourcen es geben soll.
+- Es soll insgesamt 5 optionen geben, wobei die 3. die jetzige Ist Zustand ist. 1 = sehr wenige Ressourcen und sehr wenig Vorkommen pro Quelle. 2 = wenige Ressourcen und wenig Vorkommen pro Quelle. 3 = wie gegenwärtig. 4 = viele Ressourcen und sehr viel Vorkommen pro Quelle. 5 = sehr viele Ressourcen und unendlich Vorkommen pro Quelle.

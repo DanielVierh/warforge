@@ -201,6 +201,9 @@ class AI {
     const army = this.armyUnits();
     const my = {};
     for (const u of army) my[u.type] = (my[u.type] || 0) + 1;
+    const queues = g.buildings.filter(b => b.owner === p.id && !b.dead && (b.type === 'barracks' || b.type === 'factory')).flatMap(b => b.queue);
+    let armySize = army.length + queues.length;
+    let vehicles = army.filter(u => u.cls === 'veh').length + queues.filter(q => UNITS[q.type].cls === 'veh').length;
     const comp = this.enemyComposition();
     const vehRatio = (comp.veh + 0.5) / (comp.inf + comp.veh + 1);
     for (const b of g.buildings) {
@@ -208,6 +211,8 @@ class AI {
       if (b.type !== 'barracks' && b.type !== 'factory') continue;
       if (!b.rally) b.rally = this.rallyPoint();
       if (b.queue.length >= 2) continue;
+      if (this.d.maxArmy && armySize >= this.d.maxArmy) continue;
+      if (b.type === 'factory' && this.d.maxVehicles != null && vehicles >= this.d.maxVehicles) continue;
       if (this.saving && army.length >= 4) continue;
       if (this.techWait && army.length >= 8) continue;
       const opts = [];
@@ -231,10 +236,12 @@ class AI {
       const total = opts.reduce((a, o) => a + o[1], 0);
       let r = Math.random() * total, pick = opts[0][0];
       for (const o of opts) { r -= o[1]; if (r <= 0) { pick = o[0]; break; } }
-      if (!g.queueUnit(b, pick, 1).ok) {
+      let queued = g.queueUnit(b, pick, 1).ok;
+      if (!queued) {
         const cheap = b.type === 'barracks' ? 'rifle' : 'jeep';
-        if (g.unitReqOk(p, cheap).ok && !this.saving) g.queueUnit(b, cheap, 1);
+        if (g.unitReqOk(p, cheap).ok && !this.saving) queued = g.queueUnit(b, cheap, 1).ok;
       }
+      if (queued) { armySize++; if (b.type === 'factory') vehicles++; }
     }
   }
 

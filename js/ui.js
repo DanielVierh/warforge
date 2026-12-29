@@ -15,7 +15,7 @@ class UI {
     this.pings = []; this.tab = 'build'; this.cardSig = '';
     this.hudT = 0; this.hist = []; this.histT = 0; this.msgs = [];
     this.lastClick = { t: 0, e: null };
-    this.setup = { mode: 'free', size: 'medium', difficulty: 'medium', enemies: 1, startIndex: 0, seed: 1 };
+    this.setup = { mode: 'free', size: 'medium', difficulty: 'medium', resources: 3, enemies: 1, startIndex: 0, seed: 1 };
     this.techOpen = false;
     this.buildScreens();
     this.bindMenu();
@@ -61,7 +61,8 @@ class UI {
       <h3>Spielprinzip</h3>
       <div style="max-width:720px;line-height:1.55;color:#b9c6ac">Baue von der Kommandozentrale aus Kraftwerke, Minen auf Metallvorkommen und Raffinerien auf Ölvorkommen.
       Sammler fahren Rohstoffe zu Abgabestellen. Bilde in Kaserne und Panzerfabrik Einheiten aus, erforsche Verbesserungen im Forschungslabor
-      und zerstöre die gegnerische Kommandozentrale. Energiemangel verlangsamt Produktion, Förderung und Türme.</div>
+      und zerstöre die gegnerische Kommandozentrale. Energiemangel verlangsamt Produktion, Förderung und Türme.
+      Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -168,7 +169,7 @@ class UI {
 
   makeCfg() {
     const s = this.setup;
-    return { mode: s.mode, size: s.size, difficulty: s.difficulty, enemies: s.mode === 'survival' ? 0 : s.enemies, startIndex: s.startIndex, seed: s.seed };
+    return { mode: s.mode, size: s.size, difficulty: s.difficulty, resources: s.resources, enemies: s.mode === 'survival' ? 0 : s.enemies, startIndex: s.startIndex, seed: s.seed };
   }
 
   openSetup(mode) {
@@ -181,8 +182,10 @@ class UI {
     const opts = (key, list) => '<div class="opts">' + list.map(([v, t]) => `<button class="opt ${s[key] === v ? 'sel' : ''}" data-act="opt" data-key="${key}" data-arg="${v}">${t}</button>`).join('') + '</div>';
     scr.innerHTML = `<div class="panel"><h2>${s.mode === 'free' ? 'Freies Spiel' : 'Überlebensmodus'}</h2>
       <div class="mini"><div style="min-width:340px">
-      <h3>Schwierigkeit${s.mode === 'survival' ? ' (Wellenstärke)' : ' der KI'}</h3>${opts('difficulty', [['easy', 'Leicht'], ['medium', 'Mittel'], ['hard', 'Schwer']])}
+      <h3>Schwierigkeit${s.mode === 'survival' ? ' (Wellenstärke)' : ' der KI'}</h3>${opts('difficulty', Object.entries(DIFFICULTY).map(([key, d]) => [key, d.name]))}
       <h3>Kartengröße</h3>${opts('size', [['small', 'Klein 64²'], ['medium', 'Mittel 96²'], ['large', 'Groß 128²']])}
+      <h3>Rohstoffvorkommen</h3>${opts('resources', Object.entries(RESOURCE_LEVELS).map(([key, r]) => [+key, r.name]))}
+      <div class="dim" style="color:#8b9a7e;margin-top:5px">Beeinflusst Anzahl und Menge der Vorkommen. Sehr viele: unerschöpflich.</div>
       ${s.mode === 'free' ? '<h3>Anzahl Gegner</h3>' + opts('enemies', [[1, '1 Gegner'], [2, '2 Gegner'], [3, '3 Gegner']]) : '<h3>Modus</h3><div class="dim" style="color:#8b9a7e;max-width:330px;line-height:1.5">Angriffswellen von den Kartenrändern, jede stärker als die letzte. Überlebe so lange wie möglich!</div>'}
       <h3>Karte</h3><button class="btn small sec" data-act="reroll">🎲 Neue Karte würfeln</button>
       </div><div><h3 style="margin-top:0">Startposition wählen</h3><canvas id="startpick" width="230" height="230"></canvas></div></div>
@@ -201,10 +204,10 @@ class UI {
   drawStartPick() {
     const s = this.setup, cv = this.$('startpick');
     if (!cv) return;
-    const key = s.size + s.seed;
+    const key = [s.size, s.seed, s.resources].join(':');
     if (this.previewKey !== key) {
       this.previewKey = key;
-      const m = new GameMap(MAP_SIZES[s.size], s.seed, 4);
+      const m = new GameMap(MAP_SIZES[s.size], s.seed, 4, s.resources);
       const pc = document.createElement('canvas'); pc.width = m.W; pc.height = m.H;
       const c = pc.getContext('2d'), img = c.createImageData(m.W, m.H);
       const cols = [[82, 122, 58], [136, 106, 70], [116, 108, 96], [206, 190, 138], [40, 72, 34], [104, 104, 100], [32, 86, 140]];
@@ -861,7 +864,7 @@ class UI {
       if (w) { s.push(['Schaden', Math.round(w.dmg * (1 + p.mods.dmg)) + ' (' + DMG_NAMES[w.type] + ')']); s.push(['Reichweite', w.range + ' Felder']); }
       s.push(['Panzerung', arm + ' %']);
       s.push(['Energie', (d.power > 0 ? '+' : '') + d.power]);
-      if (e.node) s.push(['Vorkommen', Math.floor(e.node.amount) + ' / ' + e.node.max]);
+      if (e.node) s.push(['Vorkommen', e.node.unlimited ? 'Unerschöpflich' : Math.floor(e.node.amount) + ' / ' + e.node.max]);
       if (e.def.node && !e.node) s.push(['Vorkommen', 'keines!']);
     }
     return s;

@@ -7,8 +7,9 @@ const T_BUILD = [1, 1, 1, 1, 0, 0, 0];
 const T_SPEED = [1, 1, 1.2, 0.92, 1, 1, 1];
 
 class GameMap {
-  constructor(size, seed, numStarts) {
+  constructor(size, seed, numStarts, resourceLevel = 3) {
     this.size = size; this.W = size; this.H = size; this.seed = seed;
+    this.resources = RESOURCE_LEVELS[resourceLevel] || RESOURCE_LEVELS[3];
     this.tiles = new Uint8Array(size * size);
     this.occ = new Uint8Array(size * size);
     this.starts = [];
@@ -94,14 +95,14 @@ class GameMap {
       const place = (type, ang, d, amount) => {
         const c = Math.cos(ang), sn = Math.sin(ang);
         const vx = dx * c - dy * sn, vy = dx * sn + dy * c;
-        this.placeNodeNear(type, Math.round(s.tx + vx * d), Math.round(s.ty + vy * d), amount, 3);
+        this.placeNodeNear(type, Math.round(s.tx + vx * d), Math.round(s.ty + vy * d), Math.round(amount * this.resources.amount), 3);
       };
       place('metal', 0.95, 9.5, 5200);
-      place('metal', -0.95, 10.5, 5200);
+      if (this.resources !== RESOURCE_LEVELS[1]) place('metal', -0.95, 10.5, 5200);
       place('oil', 2.5, 10, 3600);
     }
     // Neutrale Vorkommen
-    const count = Math.round(W * H / 420);
+    const count = Math.round(W * H / 420 * this.resources.count);
     let tries = 0, placed = 0;
     while (placed < count && tries < 3000) {
       tries++;
@@ -110,7 +111,7 @@ class GameMap {
       for (const s of this.starts) if (dist(tx, ty, s.tx, s.ty) < 15) { far = false; break; }
       if (!far) continue;
       const type = rng() < 0.6 ? 'metal' : 'oil';
-      const amount = Math.round((type === 'metal' ? 4200 : 3200) * (0.75 + rng() * 0.5));
+      const amount = Math.round((type === 'metal' ? 4200 : 3200) * (0.75 + rng() * 0.5) * this.resources.amount);
       if (this.placeNodeNear(type, tx, ty, amount, 0)) placed++;
     }
   }
@@ -210,7 +211,7 @@ class GameMap {
           const t = this.tiles[i];
           if (t !== T.ROAD) this.tiles[i] = T.DIRT;
         }
-        this.nodes.push({ id: this.nodes.length, type, tx: x, ty: y, x: (x + 1.5) * TS, y: (y + 1.5) * TS, amount, max: amount, building: null });
+        this.nodes.push({ id: this.nodes.length, type, tx: x, ty: y, x: (x + 1.5) * TS, y: (y + 1.5) * TS, amount, max: amount, unlimited: !!this.resources.unlimited, building: null });
         return true;
       }
     }

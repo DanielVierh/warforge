@@ -105,12 +105,21 @@ const TECH_BRANCHES = ['Waffen', 'Panzerung', 'Produktion', 'Wirtschaft', 'Freis
 
 /* KI-Schwierigkeitsgrade: gleiche Wirtschaftsregeln wie der Spieler, nur andere Entscheidungsqualität */
 const DIFFICULTY = {
+  veryEasy: { name: 'Sehr leicht', think: 5.5, workers: 2, mines: 1, firstAttack: 600, interval: 360, armyMin: 4, armyGrow: 0, research: false, defenses: 0, expand: false, maxBarracks: 1, maxFactory: 1, maxArmy: 7, maxVehicles: 1 },
   easy:   { name: 'Leicht', think: 4.0, workers: 2, mines: 1, firstAttack: 420, interval: 260, armyMin: 7, armyGrow: 2, research: false, defenses: 0, expand: false, maxBarracks: 1, maxFactory: 1 },
   medium: { name: 'Mittel', think: 2.5, workers: 3, mines: 2, firstAttack: 300, interval: 170, armyMin: 11, armyGrow: 3, research: true, defenses: 2, expand: true, maxBarracks: 1, maxFactory: 1 },
-  hard:   { name: 'Schwer', think: 1.4, workers: 5, mines: 3, firstAttack: 210, interval: 110, armyMin: 14, armyGrow: 4, research: true, defenses: 4, expand: true, maxBarracks: 2, maxFactory: 2 }
+  hard:   { name: 'Schwer', think: 1.4, workers: 5, mines: 3, firstAttack: 210, interval: 110, armyMin: 14, armyGrow: 4, research: true, defenses: 4, expand: true, maxBarracks: 2, maxFactory: 2 },
+  veryHard: { name: 'Sehr schwer', think: 0.8, workers: 7, mines: 4, firstAttack: 120, interval: 65, armyMin: 9, armyGrow: 2, research: true, defenses: 4, expand: true, maxBarracks: 3, maxFactory: 3 }
 };
 
 const MAP_SIZES = { small: 64, medium: 96, large: 128 };
+const RESOURCE_LEVELS = {
+  1: { name: 'Sehr wenige', count: 0.3, amount: 0.25 },
+  2: { name: 'Wenige', count: 0.6, amount: 0.5 },
+  3: { name: 'Normal', count: 1, amount: 1 },
+  4: { name: 'Viele', count: 1.5, amount: 2.5 },
+  5: { name: 'Sehr viele', count: 2, amount: 2.5, unlimited: true }
+};
 const START_FRACS = [[0.17, 0.17], [0.83, 0.83], [0.83, 0.17], [0.17, 0.83]];
 const START_NAMES = ['Nordwest', 'Südost', 'Nordost', 'Südwest'];
 

@@ -1252,6 +1252,14 @@ class Renderer {
         c.fillStyle = '#66c5ff'; c.fillRect(bx, by - 6, bw * clamp(u.fuel / def.fuel, 0, 1), 3);
       }
     }
+    if (u.rank) {
+      c.strokeStyle = '#ffd24a'; c.lineWidth = 1.6; c.lineCap = 'round';
+      const cy = u.y - def.r - (selected || u.hp < u.maxHp ? 17 : 9);
+      for (let i = 0; i < u.rank; i++) {
+        const x = u.x + (i - (u.rank - 1) / 2) * 6;
+        c.beginPath(); c.moveTo(x - 2.5, cy + 2); c.lineTo(x, cy - 1); c.lineTo(x + 2.5, cy + 2); c.stroke();
+      }
+    }
     if (u.cargo && u.cargo.length && selected) {
       c.fillStyle = '#fff'; c.font = '10px sans-serif'; c.textAlign = 'center'; c.fillText(u.cargo.length + '/' + def.cap, u.x, u.y + def.r + 14);
     }

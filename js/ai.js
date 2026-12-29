@@ -1,7 +1,7 @@
 'use strict';
 /* Computergegner: automatisierte Entscheidungen und schwierigkeitsabhängige Produktionsgeschwindigkeit */
 
-const RESEARCH_PRIORITY = ['eco1', 'weapons1', 'armor1', 'at_inf', 'prod1', 'weapons2', 'eco2', 'armor2', 'fortify', 'heavy', 'artillery', 'prod2', 'sniper', 'weapons3', 'armor3', 'eco2', 'bldhp'];
+const RESEARCH_PRIORITY = ['eco1', 'weapons1', 'armor1', 'at_inf', 'prod1', 'weapons2', 'eco2', 'armor2', 'fortify', 'heavy', 'artillery', 'prod2', 'sniper', 'weapons3', 'armor3', 'eco2', 'bldhp', 'logistics1', 'logistics2'];
 
 class AI {
   constructor(game, player, diffKey, override) {
@@ -346,7 +346,7 @@ class AI {
       }
     }
     const fighters = ready.filter(u => weaponOf(u.def)).length;
-    const atCap = p.pop >= POP_CAP * 0.9;
+    const atCap = p.pop >= g.popCap(p) * 0.9;
     if (fighters >= 4 && (strength >= need || atCap || (g.time > this.attackT + d.interval * 1.5 && strength >= need * 0.6))) this.launchAttack(ready);
   }
 

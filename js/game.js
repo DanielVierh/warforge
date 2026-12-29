@@ -20,6 +20,7 @@ class Unit {
     this.flash = 0; this.recoil = 0; this.dead = false; this.doom = -1;
     this.stallT = 0; this.stall = 0; this.lastX = x; this.lastY = y; this.blockT = 0; this.repathT = 0;
     this.smokeT = 0; this.lastHit = -99; this._q = 0; this.hold = false;
+    this.rank = 0; this.kills = 0;
     if (d.cls === 'air') {
       this.fuel = d.fuel; this.ammo = d.ammo || 0;
       this.airfield = null; this.airSlot = null; this.landed = false; this.lowFuelWarned = false;
@@ -71,7 +72,7 @@ class Game {
     return {
       id, name: PLAYER_NAMES[id] || ('KI ' + id), color: PLAYER_COLORS[id % 4], startIndex,
       res: { metal: res.metal, oil: res.oil, money: res.money }, ammo: 0, techs: {}, research: null,
-      mods: { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1 },
+      mods: { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1, pop: 0 },
       powerProd: 0, powerCons: 0, eff: 1, pop: 0, alive: true, ai: null, isWave: false,
       counts: {}, countsAll: {}, labs: 0, radar: false,
       stats: { kills: 0, lost: 0, bldKilled: 0, metal: 0, oil: 0, money: 0, trained: {}, built: {} }
@@ -256,13 +257,13 @@ class Game {
   }
 
   recalcMods(p) {
-    const m = { dmg: 0, armor: 0, prod: 0, eco: 0, bhp: 0 };
+    const m = { dmg: 0, armor: 0, prod: 0, eco: 0, bhp: 0, pop: 0 };
     for (const id in p.techs) {
       const mod = TECHS[id].mod;
       if (mod) for (const k in mod) m[k] += mod[k];
     }
     const oldB = p.mods.bhp;
-    p.mods = { dmg: m.dmg, armor: m.armor, prod: Math.max(0.5, 1 - m.prod), eco: 1 + m.eco, bhp: 1 + m.bhp };
+    p.mods = { dmg: m.dmg, armor: m.armor, prod: Math.max(0.5, 1 - m.prod), eco: 1 + m.eco, bhp: 1 + m.bhp, pop: m.pop };
     if (p.mods.bhp !== oldB) {
       const f = p.mods.bhp / oldB;
       for (const b of this.buildings) if (b.owner === p.id) { b.maxHp *= f; b.hp *= f; }
@@ -404,7 +405,7 @@ class Game {
       const rq = this.unitReqOk(p, type);
       if (!rq.ok) { reason = rq.reason; break; }
       if (b.queue.length >= 8) { reason = 'Warteschlange voll'; break; }
-      if (p.pop + (d.pop || 0) > POP_CAP) { reason = 'Einheitenlimit erreicht'; break; }
+      if (p.pop + (d.pop || 0) > this.popCap(p)) { reason = 'Einheitenlimit erreicht'; break; }
       if (!this.canAfford(p, d.cost)) { reason = 'Nicht genug Ressourcen'; break; }
       this.pay(p, d.cost);
       b.queue.push({ type, t: 0 });
@@ -451,10 +452,35 @@ class Game {
   }
 
   /* ---------- Schaden & Zerstörung ---------- */
+  popCap(p) { return POP_CAP + (p.mods.pop || 0); }
+
   armorOf(e) {
     const p = this.players[e.owner];
     if (e.kind === 'building') return e.def.armor;
-    return Math.min(0.8, e.def.armor + p.mods.armor);
+    return Math.min(0.8, e.def.armor + p.mods.armor + RANKS[e.rank || 0].armor);
+  }
+
+  /* Beförderung: Rang wirkt auf Schaden, Lebenspunkte und Panzerung */
+  applyRank(u, heal) {
+    const r = RANKS[u.rank];
+    const maxHp = Math.round(u.def.hp * (1 + r.hp));
+    const delta = maxHp - u.maxHp;
+    u.maxHp = maxHp;
+    if (heal && delta > 0) u.hp = Math.min(maxHp, u.hp + delta + maxHp * 0.1);
+  }
+
+  awardKill(u) {
+    if (u.dead || u.kind !== 'unit' || !canRank(u.type)) return;
+    u.kills++;
+    let rank = u.rank;
+    while (rank < RANKS.length - 1 && u.kills >= RANKS[rank + 1].kills) rank++;
+    if (rank === u.rank) return;
+    u.rank = rank;
+    this.applyRank(u, true);
+    if (u.owner === 0) {
+      this.hooks.notify(u.def.name + ' befördert: ' + RANKS[rank].name, 'good', u.x, u.y);
+      this.hooks.sfx('tech_done');
+    }
   }
 
   damage(target, amount, wtype, attacker) {
@@ -488,6 +514,7 @@ class Game {
     if (killer && killer.owner !== undefined && killer.owner !== e.owner) {
       const kp = this.players[killer.owner];
       if (e.kind === 'unit') kp.stats.kills++; else kp.stats.bldKilled++;
+      if (killer.kind === 'unit') this.awardKill(killer);
     }
     if (e.kind === 'unit') {
       if (e.cargo && e.cargo.length) {
@@ -999,7 +1026,7 @@ class Game {
 
   fireWeapon(src, t, w) {
     const p = this.players[src.owner];
-    const dmg = w.dmg * (1 + p.mods.dmg) * ((src.type === 'flak' || src.type === 'missile_defense') && p.techs.air_defense ? 1.25 : 1);
+    const dmg = w.dmg * (1 + p.mods.dmg + (src.kind === 'unit' ? RANKS[src.rank || 0].dmg : 0)) * ((src.type === 'flak' || src.type === 'missile_defense') && p.techs.air_defense ? 1.25 : 1);
     const a = Math.atan2(t.y - src.y, t.x - src.x);
     const off = (src.kind === 'unit' ? src.r : src.r * 0.6) + 4;
     const mx = src.x + Math.cos(a) * off, my = src.y + Math.sin(a) * off;
@@ -1559,7 +1586,8 @@ class Game {
       units: this.units.filter(u => !u.dead).map(u => ({
         id: u.id, type: u.type, owner: u.owner, x: u.x, y: u.y, hp: u.hp, angle: u.angle, tAngle: u.tAngle, order: u.order,
         goal: u.goal, amGoal: u.amGoal, target: ids(u.target), auto: u.auto, home: u.home, h: u.h, inside: u.inside, cargo: u.cargo ? u.cargo.map(c => c.id) : null, hold: u.hold,
-        fuel: u.fuel, ammo: u.ammo, airfield: u.airfield, airSlot: u.airSlot, landed: u.landed, lowFuelWarned: u.lowFuelWarned
+        fuel: u.fuel, ammo: u.ammo, airfield: u.airfield, airSlot: u.airSlot, landed: u.landed, lowFuelWarned: u.lowFuelWarned,
+        rank: u.rank, kills: u.kills
       })),
       buildings: this.buildings.filter(b => !b.dead).map(b => ({
         id: b.id, type: b.type, owner: b.owner, tx: b.tx, ty: b.ty, hp: b.hp, maxHp: b.maxHp, built: b.built, progress: b.progress,
@@ -1583,7 +1611,7 @@ class Game {
     d.players.forEach((sp, i) => {
       const p = this.players[i];
       p.res = sp.res; p.ammo = sp.ammo ?? 0; p.techs = sp.techs; p.research = sp.research; p.alive = sp.alive; p.stats = sp.stats;
-      p.mods = { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1 };
+      p.mods = { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1, pop: 0 };
       this.recalcMods(p);
       if (p.ai && sp.ai) p.ai.restore(sp.ai);
     });
@@ -1599,6 +1627,8 @@ class Game {
       const u = new Unit(s.id, s.type, s.owner, s.x, s.y);
       u.hp = s.hp; u.angle = s.angle; u.tAngle = s.tAngle; u.order = s.order; u.goal = s.goal; u.amGoal = s.amGoal;
       u.auto = s.auto; u.home = s.home; u.h = s.h; u.inside = s.inside; u.hold = s.hold; u._target = s.target; u._cargo = s.cargo;
+      u.rank = Math.min(s.rank || 0, RANKS.length - 1); u.kills = s.kills || 0;
+      if (u.rank) { this.applyRank(u, false); u.hp = Math.min(s.hp, u.maxHp); }
       if (u.cls === 'air') {
         u.fuel = s.fuel ?? u.def.fuel; u.ammo = s.ammo ?? (u.def.ammo || 0);
         u.airfield = s.airfield ?? null; u.airSlot = s.airSlot ?? null;

@@ -5,6 +5,19 @@ const PLAYER_COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#a855f7'];
 const PLAYER_NAMES = ['Spieler', 'Gegner Rot', 'Gegner Gelb', 'Gegner Violett'];
 const POP_CAP = 100;
 
+/* Beförderungen: Abschüsse, die für den Rang nötig sind, und Boni je Rang */
+const RANKS = [
+  { name: 'Rekrut', kills: 0, dmg: 0, hp: 0, armor: 0 },
+  { name: 'Veteran', kills: 3, dmg: 0.1, hp: 0.15, armor: 0.03 },
+  { name: 'Elite', kills: 7, dmg: 0.2, hp: 0.3, armor: 0.06 },
+  { name: 'Held', kills: 12, dmg: 0.3, hp: 0.45, armor: 0.09 }
+];
+const RANKED_VEHICLES = ['apc', 'medium', 'heavy'];
+function canRank(type) {
+  const d = UNITS[type];
+  return !!d && (d.cls === 'inf' ? !!d.w : RANKED_VEHICLES.indexOf(type) >= 0);
+}
+
 /* Schadensmultiplikatoren: Waffenart -> Zielklasse (Infanterie, Fahrzeug, Gebäude) */
 const DMG = {
   bullet: { inf: 1.0, veh: 0.35, bld: 0.25, air: 0.5 },
@@ -139,6 +152,8 @@ const TECHS = {
   armor3: { name: 'Panzerung III', branch: 'Panzerung', cost: { metal: 750, oil: 200, money: 900 }, time: 60, req: 'armor2', desc: 'Weitere 8 % Schadensreduktion.', mod: { armor: 0.08 } },
   prod1: { name: 'Schnellproduktion I', branch: 'Produktion', cost: { metal: 250, oil: 0, money: 300 }, time: 35, desc: 'Produktions- und Bauzeiten -12 %.', mod: { prod: 0.12 } },
   prod2: { name: 'Schnellproduktion II', branch: 'Produktion', cost: { metal: 500, oil: 50, money: 600 }, time: 50, req: 'prod1', desc: 'Weitere -12 % Produktions- und Bauzeit.', mod: { prod: 0.12 } },
+  logistics1: { name: 'Logistik I', branch: 'Produktion', cost: { metal: 300, oil: 0, money: 400 }, time: 40, req: 'prod1', desc: '+50 Einheitenplätze (Limit 150).', mod: { pop: 50 } },
+  logistics2: { name: 'Logistik II', branch: 'Produktion', cost: { metal: 600, oil: 50, money: 800 }, time: 55, req: 'logistics1', desc: 'Weitere +50 Einheitenplätze (Limit 200).', mod: { pop: 50 } },
   eco1: { name: 'Effiziente Förderung I', branch: 'Wirtschaft', cost: { metal: 250, oil: 0, money: 300 }, time: 35, desc: '+25 % Ressourcenförderung und Sammler-Kapazität.', mod: { eco: 0.25 } },
   eco2: { name: 'Effiziente Förderung II', branch: 'Wirtschaft', cost: { metal: 500, oil: 50, money: 600 }, time: 50, req: 'eco1', desc: 'Weitere +25 % Förderung.', mod: { eco: 0.25 } },
   at_inf: { name: 'Panzerabwehr-Training', branch: 'Freischaltung', cost: { metal: 150, oil: 30, money: 200 }, time: 25, desc: 'Schaltet den Panzerabwehrsoldaten frei.', unlocks: 'at' },

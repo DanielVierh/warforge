@@ -274,6 +274,20 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui #startpick { width: min(180px, 70vw); height: auto; }
 .touch-ui .techgrid { min-width: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .touch-ui .btn, .touch-ui .opt { min-height: 40px; }
+
+/* ---------- Textüberlauf vermeiden ---------- */
+.res b, .res small, .tbtn, .cbtn .cc { white-space: nowrap; }
+.res b, .res small, .cbtn .cc, .row .nm span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .nm span:first-child { flex: 1; white-space: nowrap; }
+.row .nm span:last-child { flex: none; }
+.cbtn { min-width: 0; overflow: hidden; }
+.cbtn .cn, .cbtn .cc { max-width: 100%; }
+.cbtn .cn, #selinfo h3, #selinfo .sub, #selinfo .stats span, .tech, .tech b, .tech .d, .tech .c, .tech button,
+#tooltip, #objectives .ob, #messages div, #hint, .mission, .panel, table.stats td, .help, #modeinfo { overflow-wrap: anywhere; }
+#selinfo .stats span, #selinfo .head > div { min-width: 0; }
+.tech button { white-space: normal; line-height: 1.2; }
+.tech .d { min-height: 30px; }
+.touch-ui .cbtn .cc { overflow: visible; text-overflow: clip; }
 @media (orientation: landscape) and (max-height: 500px) {
   .touch-ui { --th: calc(38px + env(safe-area-inset-top, 0px)); }
   .touch-ui #topbar { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: 1fr; }

@@ -821,7 +821,7 @@ class UI {
     $('res-power').classList.toggle('warn', p.powerCons > p.powerProd);
     $('b-power').style.width = Math.min(100, p.powerProd ? p.powerCons / p.powerProd * 100 : 100) + '%';
     $('b-power').style.background = p.powerCons > p.powerProd ? '#e0432c' : '#ffd24a';
-    $('v-pop').textContent = p.pop + '/' + POP_CAP;
+    $('v-pop').textContent = p.pop + '/' + g.popCap(p);
     $('v-time').textContent = fmtTime(g.time);
     $('touch-protection').textContent = g.protectionRemaining() > 0 ? 'Schutz ' + fmtTime(Math.ceil(g.protectionRemaining())) : '';
     if (this.app.touch) this.app.touch.refresh();
@@ -958,12 +958,14 @@ class UI {
     let s = [];
     if (e.kind === 'unit') {
       if (w) {
-        s.push(['Schaden', Math.round(w.dmg * (1 + p.mods.dmg)) + ' (' + DMG_NAMES[w.type] + ')']);
+        const rd = RANKS[e.rank || 0].dmg;
+        s.push(['Schaden', Math.round(w.dmg * (1 + p.mods.dmg + rd)) + ' (' + DMG_NAMES[w.type] + ')']);
         s.push(['Reichweite', w.range + ' Felder']);
         s.push(['Feuerrate', (1 / w.cd).toFixed(1) + '/s']);
       } else if (d.heal) s.push(['Heilung', d.heal + ' LP/s']);
       else if (d.carry) s.push(['Kapazität', Math.round(d.carry * p.mods.eco)]);
       s.push(['Panzerung', arm + ' %']); s.push(['Tempo', d.speed]); s.push(['Sicht', d.sight + ' Felder']);
+      if (canRank(e.type)) s.push(['Rang', RANKS[e.rank].name + ' (' + e.kills + ' Abschüsse)']);
       if (e.cargo) s.push(['Fracht', e.cargo.length + '/' + d.cap]);
       if (e.cls === 'air') {
         s.push(['Treibstoff', Math.ceil(e.fuel / d.fuel * 100) + ' %']);

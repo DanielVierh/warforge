@@ -2,7 +2,7 @@
 /* Benutzeroberfläche: Menüs, HUD, Eingabe */
 
 const SAVE_PREFIX = 'warforge.save.';
-const UI_PROD_BUILDINGS = ['hq', 'barracks', 'factory'];
+const UI_PROD_BUILDINGS = ['hq', 'barracks', 'factory', 'ammo_factory', 'airfield'];
 
 class UI {
   constructor(app) {
@@ -63,7 +63,8 @@ class UI {
       Sammler fahren Rohstoffe zu Abgabestellen. Bilde in Kaserne und Panzerfabrik Einheiten aus, erforsche Verbesserungen im Forschungslabor
       und zerstöre die gegnerische Kommandozentrale. Energiemangel verlangsamt Produktion, Förderung und Türme.
       Im Spielkonfigurator bestimmst du die Schwierigkeit und die Rohstoffvorkommen; bei „Sehr viele“ sind die Quellen unerschöpflich.
-      Auf „Leicht“ produziert die KI Kampfeinheiten mit 30 % geringerer Geschwindigkeit.</div>
+      Auf „Leicht“ produziert die KI Kampfeinheiten mit 30 % geringerer Geschwindigkeit.
+      Die Munitionsfabrik versorgt Artilleriestellungen; Lazarett und Panzerwerkstatt versorgen Einheiten in ihrer Nähe.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -575,7 +576,7 @@ class UI {
     const hit = this.pick(wx, wy);
     if (own[0].kind === 'building') {
       const b = own[0];
-      if (b.built && UI_PROD_BUILDINGS.indexOf(b.type) >= 0) {
+      if (b.built && ['hq', 'barracks', 'factory'].includes(b.type)) {
         let nodeId = -1;
         for (const n of g.map.nodes) if (n.amount > 0 && wx >= n.tx * TS && wx < (n.tx + 3) * TS && wy >= n.ty * TS && wy < (n.ty + 3) * TS) nodeId = n.id;
         b.rally = { x: wx, y: wy, node: nodeId };
@@ -661,7 +662,7 @@ class UI {
   cmdUnload() { for (const u of this.ownUnits()) if (u.cargo && u.cargo.length) this.app.game.orderUnload(u); }
   cmdRepair() {
     const g = this.app.game;
-    if (!g.players[0].counts.repair) { this.error('Reparaturstation benötigt'); return; }
+    if (!g.players[0].counts.repair && !g.players[0].counts.workshop) { this.error('Reparaturstation oder Panzerwerkstatt benötigt'); return; }
     g.orderRepair(this.ownUnits()); this.app.audio.play('ui_ok');
   }
   cmdSell() {
@@ -788,7 +789,7 @@ class UI {
     }
     // Produktionswarteschlangen
     const prods = g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && b.queue.length);
-    const sigQ = prods.map(b => b.id + ':' + b.queue.map(q => q.type).join('.') + ':' + Math.floor(b.queue[0].t / (UNITS[b.queue[0].type].time * p.mods.prod) * 40)).join('|') +
+    const sigQ = prods.map(b => b.id + ':' + b.queue.map(q => q.type).join('.') + ':' + Math.floor(b.queue[0].t / (productDef(b.queue[0].type).time * p.mods.prod) * 40)).join('|') +
       (p.research ? 'R' + p.research.id + Math.floor(p.research.t) : '');
     if (sigQ !== this.sigQ) {
       this.sigQ = sigQ;
@@ -796,12 +797,12 @@ class UI {
       el.innerHTML = '';
       if (!prods.length && !p.research) el.innerHTML = '<div class="empty">Keine aktive Produktion</div>';
       for (const b of prods) {
-        const tot = UNITS[b.queue[0].type].time * p.mods.prod;
+        const tot = productDef(b.queue[0].type).time * p.mods.prod;
         const d = document.createElement('div'); d.className = 'row';
         d.innerHTML = `<div class="nm"><span>${b.def.name}</span><span>${b.queue.length}×</span></div><div class="bar"><i style="width:${clamp(b.queue[0].t / tot, 0, 1) * 100}%"></i></div><div class="qitems"></div>`;
         const qi = d.querySelector('.qitems');
         b.queue.forEach((q, i) => {
-          const im = document.createElement('img'); im.src = this.app.renderer.iconFor('u', q.type); im.title = UNITS[q.type].name + ' – Klicken zum Abbrechen';
+          const im = document.createElement('img'); im.src = this.app.renderer.iconFor(AMMO_PRODUCTS[q.type] ? 'a' : 'u', q.type); im.title = productDef(q.type).name + ' – Klicken zum Abbrechen';
           im.onclick = ev => { ev.stopPropagation(); g.cancelQueue(b, i); this.sigQ = ''; this.cardSig = ''; };
           qi.appendChild(im);
         });
@@ -842,6 +843,7 @@ class UI {
       row('Infanterie', inf) + row('Fahrzeuge', veh) + row('Sammler', wk.length + (idle ? ' (' + idle + ' untätig)' : '')) +
       row('Energie', p.powerCons > p.powerProd ? '<span style="color:#e0432c">Mangel</span>' : 'ausreichend') +
       row('Radar', p.radar ? '<span style="color:#46d65a">aktiv</span>' : 'inaktiv') +
+      ((p.counts.ammo_factory || p.counts.artillery_post || p.ammo) ? row('Munition', p.ammo) : '') +
       row('Forschungen', Object.keys(p.techs).length + '/' + Object.keys(TECHS).length) +
       row('Feindl. Einheiten', g.units.filter(u => u.owner !== 0 && !u.dead && g.visibleTo(0, u)).length + ' sichtbar');
     if (html !== this.sigBase) { this.sigBase = html; this.$('baseinfo').innerHTML = html; }
@@ -867,6 +869,9 @@ class UI {
       s.push(['Energie', (d.power > 0 ? '+' : '') + d.power]);
       if (e.node) s.push(['Vorkommen', e.node.unlimited ? 'Unerschöpflich' : Math.floor(e.node.amount) + ' / ' + e.node.max]);
       if (e.def.node && !e.node) s.push(['Vorkommen', 'keines!']);
+      if (w && w.ammo) s.push(['Munition', p.ammo]);
+      if (d.slots) s.push(['Stellplätze', d.slots + ' (noch nicht nutzbar)']);
+      if (d.healCapacity) s.push(['Behandlung', d.healCapacity + ' gleichzeitig']);
     }
     return s;
   }
@@ -876,7 +881,7 @@ class UI {
     const sel = this.sel;
     let sig;
     if (!sel.length) sig = 'none';
-    else if (sel.length === 1) { const e = sel[0]; sig = e.id + ':' + Math.floor(e.hp) + ':' + (e.cargo ? e.cargo.length : '') + ':' + (e.node ? Math.floor(e.node.amount / 10) : '') + e.built; }
+    else if (sel.length === 1) { const e = sel[0]; sig = e.id + ':' + Math.floor(e.hp) + ':' + (e.cargo ? e.cargo.length : '') + ':' + (e.node ? Math.floor(e.node.amount / 10) : '') + ':' + (e.def.w_ && e.def.w_.ammo ? this.app.game.players[e.owner].ammo : '') + e.built; }
     else sig = sel.map(e => e.id + ':' + Math.floor(e.hp / e.maxHp * 10)).join(',');
     if (sig === this.sigSel) return;
     this.sigSel = sig;
@@ -906,6 +911,10 @@ class UI {
       return `<b>${d.name}</b><br><span class="dim">${d.desc}</span><br><span class="cost">${costStr(d.cost)}</span> · ${d.time}s Bauzeit<br>Energie: ${d.power > 0 ? '+' : ''}${d.power} · LP: ${d.hp}` +
         (w ? `<br>Schaden ${w.dmg} · Reichweite ${w.range}` : '') + (rq.ok ? '' : `<br><span class="req">${rq.reason}</span>`);
     }
+    if (AMMO_PRODUCTS[type]) {
+      const d = AMMO_PRODUCTS[type];
+      return `<b>${d.name}</b><br><span class="dim">${d.desc}</span><br><span class="cost">${costStr(d.cost)}</span> · ${d.time}s`;
+    }
     const d = UNITS[type], rq = g.unitReqOk(p, type), w = weaponOf(d);
     return `<b>${d.name}</b><br><span class="dim">${d.desc}</span><br><span class="cost">${costStr(d.cost)}</span> · ${d.time}s · Einheitenplätze: ${d.pop}<br>LP: ${d.hp} · Panzerung: ${Math.round(d.armor * 100)} %` +
       (w ? `<br>Schaden ${w.dmg} (${DMG_NAMES[w.type]}) · Reichweite ${w.range}` : '') + (rq.ok ? '' : `<br><span class="req">${rq.reason}</span>`);
@@ -921,10 +930,10 @@ class UI {
     if (this.tab === 'build') {
       sig += BUILD_ORDER.map(t => (g.buildingReqOk(p, t).ok ? 1 : 0) + '' + aff(BUILDINGS[t].cost)).join('') + (this.placing ? this.placing.type : '');
     } else if (this.tab === 'prod') {
-      if (sel0 && sel0.kind === 'building' && sel0.owner === 0) sig += (PROD_LISTS[sel0.type] || []).map(t => (g.unitReqOk(p, t).ok ? 1 : 0) + '' + aff(UNITS[t].cost)).join('') + sel0.queue.map(q => q.type).join(',') + sel0.built;
+      if (sel0 && sel0.kind === 'building' && sel0.owner === 0) sig += (PROD_LISTS[sel0.type] || []).map(t => (g.unitReqOk(p, t).ok ? 1 : 0) + '' + aff(productDef(t).cost)).join('') + sel0.queue.map(q => q.type).join(',') + sel0.built;
       else sig += g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0).map(b => b.id).join(',');
     } else {
-      sig += this.sel.map(e => e.id + (e.cargo ? e.cargo.length : '') + (e.order || '')).join(',').slice(0, 200) + p.counts.repair + (this.cmd || '');
+      sig += this.sel.map(e => e.id + (e.cargo ? e.cargo.length : '') + (e.order || '')).join(',').slice(0, 200) + p.counts.repair + p.counts.workshop + (this.cmd || '');
     }
     if (sig === this.cardSig) return;
     this.cardSig = sig;
@@ -946,9 +955,9 @@ class UI {
     } else if (this.tab === 'prod') {
       if (sel0 && sel0.kind === 'building' && sel0.owner === 0 && PROD_LISTS[sel0.type] && sel0.built) {
         for (const t of PROD_LISTS[sel0.type]) {
-          const d = UNITS[t], rq = g.unitReqOk(p, t), ok = aff(d.cost);
+          const d = productDef(t), rq = g.unitReqOk(p, t), ok = aff(d.cost);
           const qn = sel0.queue.filter(q => q.type === t).length;
-          const b = mk((rq.ok ? '' : 'locked ') + (ok ? '' : 'poor'), r.iconFor('u', t), d.name, costStr(d.cost), { qn: qn || '' });
+          const b = mk((rq.ok ? '' : 'locked ') + (ok ? '' : 'poor'), r.iconFor(AMMO_PRODUCTS[t] ? 'a' : 'u', t), d.name, costStr(d.cost), { qn: qn || '' });
           b.dataset.tip = this.tipFor('u', t) + '<br><span class="dim">Umschalt+Klick: ×5 · Rechtsklick: entfernen</span>';
           b.onclick = e => {
             const res = g.queueUnit(sel0, t, e.shiftKey ? 5 : 1);
@@ -961,7 +970,8 @@ class UI {
             this.cardSig = '';
           };
         }
-        const info = document.createElement('div'); info.className = 'empty'; info.style.padding = '6px'; info.textContent = 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
+        const info = document.createElement('div'); info.className = 'empty'; info.style.padding = '6px';
+        info.textContent = sel0.type === 'airfield' ? 'Hubschrauberproduktion und Stellplatzverwaltung folgen in einer späteren Phase.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
         card.appendChild(info);
       } else {
         const list = g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0);
@@ -984,7 +994,7 @@ class UI {
           b.dataset.tip = 'Einheiten bleiben stehen und feuern nur innerhalb ihrer Reichweite.';
         }
         if (own.some(u => u.cargo)) { b = mk('wide', null, 'Entladen', '', { hk: 'E' }); b.onclick = () => this.cmdUnload(); }
-        if (own.some(u => u.cls === 'veh')) { b = mk('wide ' + (p.counts.repair ? '' : 'locked'), null, 'Reparieren', '', { hk: 'R' }); b.onclick = () => this.cmdRepair(); b.dataset.tip = 'Fahrzeuge fahren zur nächsten Reparaturstation.'; }
+        if (own.some(u => u.cls === 'veh')) { b = mk('wide ' + (p.counts.repair || p.counts.workshop ? '' : 'locked'), null, 'Reparieren', '', { hk: 'R' }); b.onclick = () => this.cmdRepair(); b.dataset.tip = 'Fahrzeuge fahren zur nächsten Reparaturstation oder Panzerwerkstatt.'; }
         if (own.some(u => u.type === 'worker')) {
           b = mk('wide', null, 'Metall sammeln', ''); b.onclick = () => this.cmdHarvest('metal');
           b = mk('wide', null, 'Öl sammeln', ''); b.onclick = () => this.cmdHarvest('oil');

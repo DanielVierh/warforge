@@ -66,7 +66,7 @@ class Game {
   makePlayer(id, startIndex, res) {
     return {
       id, name: PLAYER_NAMES[id] || ('KI ' + id), color: PLAYER_COLORS[id % 4], startIndex,
-      res: { metal: res.metal, oil: res.oil, money: res.money }, techs: {}, research: null,
+      res: { metal: res.metal, oil: res.oil, money: res.money }, ammo: 0, techs: {}, research: null,
       mods: { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1 },
       powerProd: 0, powerCons: 0, eff: 1, pop: 0, alive: true, ai: null, isWave: false,
       counts: {}, countsAll: {}, labs: 0, radar: false,
@@ -240,12 +240,12 @@ class Game {
       if (b.dead || !b.built) continue;
       const p = this.players[b.owner];
       if (b.def.power > 0) p.powerProd += b.def.power; else p.powerCons -= b.def.power;
-      for (const q of b.queue) p.pop += UNITS[q.type].pop;
+      for (const q of b.queue) p.pop += (UNITS[q.type] ? UNITS[q.type].pop : 0);
     }
     for (const u of this.units) if (!u.dead) this.players[u.owner].pop += u.def.pop;
     for (const p of this.players) {
       p.eff = p.powerCons <= p.powerProd ? 1 : Math.max(0.35, p.powerProd / p.powerCons);
-      p.radar = !!(p.counts.radar && p.eff >= 0.7);
+      p.radar = !!((p.counts.radar || p.counts.comms) && p.eff >= 0.7);
     }
   }
 
@@ -273,7 +273,7 @@ class Game {
   }
 
   unitReqOk(p, type) {
-    const d = UNITS[type];
+    const d = productDef(type);
     if (!p.counts[d.from]) return { ok: false, reason: 'Benötigt: ' + BUILDINGS[d.from].name };
     if (d.tech && !p.techs[d.tech]) return { ok: false, reason: 'Forschung: ' + TECHS[d.tech].name };
     return { ok: true };
@@ -365,7 +365,7 @@ class Game {
     const p = this.players[b.owner];
     const f = b.built ? 0.5 : 0.7;
     this.refund(p, b.def.cost, f);
-    for (const q of b.queue) this.refund(p, UNITS[q.type].cost, 1);
+    for (const q of b.queue) this.refund(p, productDef(q.type).cost, 1);
     b.queue = [];
     this.removeBuilding(b);
     this.hooks.sfx('sell', b.x, b.y);
@@ -382,7 +382,7 @@ class Game {
 
   /* ---------- Produktion & Forschung ---------- */
   queueUnit(b, type, count) {
-    const p = this.players[b.owner], d = UNITS[type];
+    const p = this.players[b.owner], d = productDef(type);
     if (!b.built || b.dead) return { ok: false, reason: 'Gebäude nicht bereit' };
     const list = PROD_LISTS[b.type === 'hq' ? 'hq' : b.type];
     if (!list || list.indexOf(type) < 0) return { ok: false, reason: 'Hier nicht produzierbar' };
@@ -392,11 +392,11 @@ class Game {
       const rq = this.unitReqOk(p, type);
       if (!rq.ok) { reason = rq.reason; break; }
       if (b.queue.length >= 8) { reason = 'Warteschlange voll'; break; }
-      if (p.pop + d.pop > POP_CAP) { reason = 'Einheitenlimit erreicht'; break; }
+      if (p.pop + (d.pop || 0) > POP_CAP) { reason = 'Einheitenlimit erreicht'; break; }
       if (!this.canAfford(p, d.cost)) { reason = 'Nicht genug Ressourcen'; break; }
       this.pay(p, d.cost);
       b.queue.push({ type, t: 0 });
-      p.pop += d.pop;
+      p.pop += d.pop || 0;
       done++;
     }
     return done ? { ok: true, n: done } : { ok: false, reason };
@@ -405,7 +405,7 @@ class Game {
   cancelQueue(b, i) {
     const q = b.queue[i];
     if (!q) return;
-    this.refund(this.players[b.owner], UNITS[q.type].cost, 1);
+    this.refund(this.players[b.owner], productDef(q.type).cost, 1);
     b.queue.splice(i, 1);
     this.computeEconomy();
   }
@@ -415,6 +415,7 @@ class Game {
     if (p.techs[id]) return { ok: false, reason: 'Bereits erforscht' };
     if (p.research) return { ok: false, reason: p.research.id === id ? 'Wird erforscht' : 'Es läuft bereits eine Forschung' };
     if (!p.counts.lab) return { ok: false, reason: 'Forschungslabor benötigt' };
+    if (t.building && !p.counts[t.building]) return { ok: false, reason: 'Benötigt: ' + BUILDINGS[t.building].name };
     if (t.req && !p.techs[t.req]) return { ok: false, reason: 'Benötigt: ' + TECHS[t.req].name };
     if (!this.canAfford(p, t.cost)) return { ok: false, reason: 'Nicht genug Ressourcen' };
     return { ok: true };
@@ -460,7 +461,7 @@ class Game {
       this.hooks.ping(target.x, target.y);
     }
     if (target.kind === 'unit' && attacker && !attacker.dead && attacker.owner !== target.owner) {
-      if ((target.order === 'idle') && weaponOf(target.def) && !target.hold) {
+      if ((target.order === 'idle') && weaponOf(target.def) && this.canTarget(target, attacker) && !target.hold) {
         target.target = attacker; target.order = 'attack'; target.auto = true; target.home = { x: target.x, y: target.y };
       }
     }
@@ -620,7 +621,7 @@ class Game {
   orderAttack(units, target) {
     for (const u of units) {
       if (u.dead || u.inside) continue;
-      if (!weaponOf(u.def)) { this.orderMove([u], target.x, target.y); continue; }
+      if (!weaponOf(u.def) || !this.canTarget(u, target)) { this.orderMove([u], target.x, target.y); continue; }
       u.order = 'attack'; u.target = target; u.auto = false; u.amGoal = null; u.h = null; u.path = null; u.hold = false;
     }
   }
@@ -663,7 +664,7 @@ class Game {
       if (u.dead || u.inside || u.cls !== 'veh') continue;
       let best = null, bd = 1e9;
       for (const b of this.buildings) {
-        if (b.owner !== u.owner || b.type !== 'repair' || !b.built || b.dead) continue;
+        if (b.owner !== u.owner || (b.type !== 'repair' && b.type !== 'workshop') || !b.built || b.dead) continue;
         const d = dist(u.x, u.y, b.x, b.y);
         if (d < bd) { bd = d; best = b; }
       }
@@ -786,16 +787,25 @@ class Game {
     } else if (d.node) b.active = false;
     if (d.turret) this.updateTurret(b, p, dt);
     if (b.type === 'repair') this.updateRepair(b, p, dt);
+    if (b.type === 'workshop') this.updateWorkshop(b, p, dt);
+    if (d.healCapacity) this.updateHospital(b, p, dt);
   }
 
   rallyDefault(b) {}
 
   updateProduction(b, p, dt) {
     if (!b.queue.length) return;
-    const q = b.queue[0], d = UNITS[q.type];
-    const rate = p.ai && q.type !== 'worker' ? (p.ai.d.militaryProductionRate ?? 1) : 1;
+    const q = b.queue[0], d = productDef(q.type);
+    const military = !!UNITS[q.type] && q.type !== 'worker';
+    const rate = (p.ai && military ? (p.ai.d.militaryProductionRate ?? 1) : 1) * (military && p.counts.military_hq ? 1.15 : 1);
     q.t += dt * p.eff * rate;
     if (q.t >= d.time * p.mods.prod) {
+      if (AMMO_PRODUCTS[q.type]) {
+        b.queue.shift();
+        p.ammo += d.amount;
+        if (b.owner === 0) this.hooks.sfx('unit_ready', b.x, b.y);
+        return;
+      }
       const pos = this.findSpawn(b);
       if (!pos) { q.t = d.time * p.mods.prod; return; }
       b.queue.shift();
@@ -835,7 +845,7 @@ class Game {
     const w = weaponOf(b.def);
     b.cd = Math.max(0, b.cd - dt);
     b.thinkT -= dt;
-    if (b.target && (b.target.dead || this.distTo(b, b.target) > w.range * TS * 1.05 || !this.visibleTo(b.owner, b.target))) b.target = null;
+    if (b.target && (b.target.dead || !this.canTarget(b, b.target) || this.distTo(b, b.target) > w.range * TS * 1.05 || !this.visibleTo(b.owner, b.target))) b.target = null;
     if (!b.target && b.thinkT <= 0) {
       b.thinkT = 0.3;
       b.target = this.findTarget(b, w.range * TS);
@@ -844,7 +854,8 @@ class Game {
       const a = Math.atan2(b.target.y - b.y, b.target.x - b.x);
       const diff = angDiff(b.ang, a);
       b.ang += clamp(diff, -6 * dt, 6 * dt);
-      if (Math.abs(diff) < 0.2 && b.cd <= 0) {
+      if (Math.abs(diff) < 0.2 && b.cd <= 0 && (!w.ammo || p.ammo >= w.ammo)) {
+        if (w.ammo) p.ammo -= w.ammo;
         b.cd = w.cd / Math.max(0.5, p.eff);
         this.fireWeapon(b, b.target, w);
       }
@@ -867,7 +878,34 @@ class Game {
     b.active = any;
   }
 
+  updateWorkshop(b, p, dt) {
+    let any = false;
+    this.queryCircle(b.x, b.y, 5 * TS, e => {
+      if (e.kind !== 'unit' || e.owner !== b.owner || e.dead || e.inside || e.cls !== 'veh' || e.hp >= e.maxHp || dist(e.x, e.y, b.x, b.y) > 5 * TS) return;
+      e.hp = Math.min(e.maxHp, e.hp + 35 * dt * p.eff);
+      any = true;
+    });
+    b.active = any;
+  }
+
+  updateHospital(b, p, dt) {
+    const patients = [];
+    this.queryCircle(b.x, b.y, b.def.healRange * TS, e => {
+      if (e.kind !== 'unit' || e.owner !== b.owner || e.dead || e.inside || e.cls !== 'inf' || e.hp >= e.maxHp || dist(e.x, e.y, b.x, b.y) > b.def.healRange * TS) return;
+      patients.push(e);
+    });
+    patients.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id - b.id);
+    for (const e of patients.slice(0, b.def.healCapacity)) e.hp = Math.min(e.maxHp, e.hp + b.def.heal * dt * p.eff);
+    b.active = patients.length > 0;
+  }
+
   /* ---------- Waffen ---------- */
+  canTarget(src, target) {
+    const w = weaponOf(src.def);
+    const cls = target.kind === 'building' ? 'bld' : target.cls;
+    return !!w && (w.targets ? w.targets.includes(cls) : cls !== 'air');
+  }
+
   findTarget(u, range) {
     const w = weaponOf(u.def);
     if (!w) return null;
@@ -875,7 +913,7 @@ class Game {
     const dm = DMG[w.type];
     const art = w.proj === 'artillery';
     this.queryCircle(u.x, u.y, range + 40, e => {
-      if (e.owner === u.owner || e.dead || e.inside) return;
+      if (e.owner === u.owner || e.dead || e.inside || !this.canTarget(u, e)) return;
       if (e.doom >= 0) return;
       const d = this.distTo(u, e);
       if (d > range) return;
@@ -890,7 +928,7 @@ class Game {
 
   fireWeapon(src, t, w) {
     const p = this.players[src.owner];
-    const dmg = w.dmg * (1 + p.mods.dmg);
+    const dmg = w.dmg * (1 + p.mods.dmg) * (w.targets && w.targets.includes('air') && p.techs.air_defense ? 1.25 : 1);
     const a = Math.atan2(t.y - src.y, t.x - src.x);
     const off = (src.kind === 'unit' ? src.r : src.r * 0.6) + 4;
     const mx = src.x + Math.cos(a) * off, my = src.y + Math.sin(a) * off;
@@ -908,7 +946,7 @@ class Game {
     let tx = t.x + (Math.random() - 0.5) * spread, ty = t.y + (Math.random() - 0.5) * spread;
     if (w.proj === 'artillery') {
       const flight = dist(mx, my, t.x, t.y) / sp;
-      if (t.kind === 'unit' && t.moving) { tx += Math.cos(t.angle) * t.def.speed * flight * 0.9; ty += Math.sin(t.angle) * t.def.speed * flight * 0.9; }
+      if (!w.noLead && t.kind === 'unit' && t.moving) { tx += Math.cos(t.angle) * t.def.speed * flight * 0.9; ty += Math.sin(t.angle) * t.def.speed * flight * 0.9; }
       tx += (Math.random() - 0.5) * 20; ty += (Math.random() - 0.5) * 20;
     }
     this.projectiles.push({
@@ -959,15 +997,15 @@ class Game {
       const r = pr.splash;
       const hits = [];
       this.queryCircle(x, y, r + 60, e => {
-        if (e.owner === pr.owner || e.dead || e.inside) return;
+        if (e.owner === pr.owner || e.dead || e.inside || !this.canTarget(pr.src, e)) return;
         const d = this.distTo({ x, y }, e);
         if (d <= r) hits.push([e, d]);
       });
       for (const [e, d] of hits) this.damage(e, pr.dmg * (1 - 0.6 * d / r), pr.wtype, pr.src);
-      if (target && !target.dead && !hits.some(h => h[0] === target)) this.damage(target, pr.dmg, pr.wtype, pr.src);
+      if (target && !target.dead && this.canTarget(pr.src, target) && !hits.some(h => h[0] === target)) this.damage(target, pr.dmg, pr.wtype, pr.src);
     } else {
       this.fxHit(x, y, big);
-      if (target && !target.dead) this.damage(target, pr.dmg, pr.wtype, pr.src);
+      if (target && !target.dead && this.canTarget(pr.src, target)) this.damage(target, pr.dmg, pr.wtype, pr.src);
       if (pr.kind === 'rocket') { this.fxExplosion(x, y, 0.4); this.hooks.sfx('hit_big', x, y); }
     }
   }
@@ -1021,7 +1059,7 @@ class Game {
     for (const b of this.buildings) {
       if (b.owner !== 0 || b.dead) continue;
       let s = b.def.sight;
-      if (b.type === 'radar' && (!b.built || p0.eff < 0.7)) s = 5;
+      if ((b.type === 'radar' || b.type === 'comms') && (!b.built || p0.eff < 0.7)) s = 5;
       if (!b.built) s = Math.min(s, 4);
       stamp(b.x, b.y, s + b.w / 2);
     }
@@ -1392,7 +1430,7 @@ class Game {
     const data = {
       ver: 1, cfg: this.cfg, time: this.time, nextId: this.nextId, wave: this.wave,
       players: this.players.map(p => ({
-        res: p.res, techs: p.techs, research: p.research, alive: p.alive, stats: p.stats, ai: p.ai ? p.ai.serialize() : null
+        res: p.res, ammo: p.ammo, techs: p.techs, research: p.research, alive: p.alive, stats: p.stats, ai: p.ai ? p.ai.serialize() : null
       })),
       nodes: this.map.nodes.map(n => n.amount),
       units: this.units.filter(u => !u.dead).map(u => ({
@@ -1420,7 +1458,7 @@ class Game {
     this.time = d.time; this.nextId = d.nextId; this.wave = d.wave;
     d.players.forEach((sp, i) => {
       const p = this.players[i];
-      p.res = sp.res; p.techs = sp.techs; p.research = sp.research; p.alive = sp.alive; p.stats = sp.stats;
+      p.res = sp.res; p.ammo = sp.ammo ?? 0; p.techs = sp.techs; p.research = sp.research; p.alive = sp.alive; p.stats = sp.stats;
       p.mods = { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1 };
       this.recalcMods(p);
       if (p.ai && sp.ai) p.ai.restore(sp.ai);

@@ -528,3 +528,507 @@ Priorisiere Spielbarkeit, strategische Tiefe, intuitive Steuerung und eine hochw
 **KI**
 
 - Leicht soll 30% leichter sein als gegenwärtig
+
+## Update 3
+
+## 1. Deine Aufgabe
+
+Das Spiel verfügt bereits über eine Grundarchitektur mit Gebäuden, Ressourcen, Einheiten, Fahrzeugen und einem Kampfsystem.
+
+Deine Aufgabe ist es, das Spiel umfangreich zu erweitern.
+
+WICHTIG:
+Analysiere zuerst den bestehenden Quellcode und die vorhandene Architektur.
+
+Erfinde keine bestehenden Funktionen, die tatsächlich nicht vorhanden sind.
+
+Ersetze keine funktionierenden Systeme unnötig.
+
+Alle neuen Inhalte müssen vollständig in die bestehende Spiellogik integriert werden.
+
+---
+
+# 2. Neue Gebäude
+
+Erweitere das Gebäudesystem um folgende zusätzliche Gebäude.
+
+## Militärische Gebäude
+
+### 1. Flugplatz
+
+- Ermöglicht die Produktion von Hubschraubern.
+- Benötigt Metall, Öl und Geld.
+- Besitzt eine begrenzte Anzahl an Stellplätzen.
+- Hubschrauber können hier repariert und wieder aufgetankt werden.
+- Besitzt eine eigene Produktionswarteschlange.
+
+### 2. Luftabwehrstellung
+
+- Erkennt gegnerische Luftfahrzeuge.
+- Greift gegnerische Hubschrauber automatisch an.
+- Besitzt eine definierte Reichweite.
+- Kann verbessert werden.
+
+### 3. Raketenabwehr
+
+- Spezialisiert auf die Abwehr gegnerischer Luftfahrzeuge.
+- Hoher Schaden gegen Luftziele.
+- Begrenzte Reichweite.
+
+### 4. Militärisches Hauptquartier
+
+- Erweitert die strategischen Möglichkeiten.
+- Schaltet zusätzliche militärische Technologien frei.
+- Ermöglicht verbesserte Einheitenproduktion.
+
+### 5. Panzerwerkstatt
+
+- Repariert beschädigte Fahrzeuge.
+- Reduziert Reparaturkosten.
+- Kann in der Nähe von Militärfahrzeugen genutzt werden.
+
+### 6. Kommunikationszentrum
+
+- Erhöht die Sichtweite.
+- Verbessert die Aufklärung.
+- Schaltet zusätzliche Karteninformationen frei.
+
+### 7. Artilleriestellung
+
+- Greift gegnerische Einheiten aus großer Entfernung an.
+- Verursacht Flächenschaden.
+- Benötigt Munition.
+- Ist gegen schnelle Fahrzeuge weniger effektiv.
+
+### 8. Militärisches Lazarett
+
+- Ermöglicht die Heilung von Infanterie.
+- Kann verletzte Soldaten versorgen.
+- Besitzt eine begrenzte Behandlungskapazität.
+
+Alle Gebäude benötigen:
+
+- Individuelle Grafik.
+- Lebenspunkte.
+- Produktionskosten.
+- Bauzeit.
+- Energieverbrauch.
+- Eigene Funktionen.
+- Zerstörungszustände.
+- Einbindung in das Gebäudemenü.
+
+---
+
+# 3. Neue Infanterieeinheiten
+
+Erweitere die Infanterie um folgende Einheiten.
+
+### 1. Sturmtrupp
+
+- Gut ausgebildete Infanterie.
+- Höhere Lebenspunkte als Standardsoldaten.
+- Verbesserte Bewaffnung.
+
+### 2. Pionier
+
+- Kann Gebäude schneller errichten.
+- Kann beschädigte Gebäude reparieren.
+- Kann bestimmte Hindernisse beseitigen.
+
+### 3. Flugabwehrsoldat
+
+- Ausgerüstet mit einer tragbaren Flugabwehrwaffe.
+- Besonders effektiv gegen Hubschrauber.
+- Schwach gegen andere Infanterie.
+
+### 4. Aufklärungssoldat
+
+- Große Sichtweite.
+- Hohe Bewegungsgeschwindigkeit.
+- Kann gegnerische Einheiten früh entdecken.
+
+### 5. Granatwerfer
+
+- Greift Infanterie und leicht gepanzerte Ziele an.
+- Verursacht Flächenschaden.
+- Besitzt eine mittlere Reichweite.
+
+### 6. Schwerer Infanterist
+
+- Hohe Lebenspunkte.
+- Starke Bewaffnung.
+- Langsame Bewegung.
+
+### 7. Kommandosoldat
+
+- Besonders leistungsfähige Spezialinfanterie.
+- Hohe Angriffskraft.
+- Teuer in der Produktion.
+- Kann strategisch wichtige gegnerische Einheiten angreifen.
+
+Jede Einheit benötigt eigene Werte, Grafiken, Animationen und Produktionskosten.
+
+---
+
+# 4. Neue Militärfahrzeuge
+
+Erweitere die Panzerfabrik um zusätzliche Fahrzeuge.
+
+### 1. Leichter Spähpanzer
+
+- Hohe Geschwindigkeit.
+- Gute Aufklärungsfähigkeit.
+- Leichte Bewaffnung.
+
+### 2. Schwerer Schützenpanzer
+
+- Transportiert mehrere Infanteristen.
+- Besitzt eine starke Panzerung.
+- Kann während der Fahrt nicht seine transportierten Soldaten einsetzen.
+
+### 3. Raketenwerfer
+
+- Große Angriffsreichweite.
+- Hoher Schaden.
+- Besonders effektiv gegen Gebäude und größere Ziele.
+- Benötigt Munition.
+
+### 4. Mobile Flugabwehr
+
+- Kann sich auf der Karte bewegen.
+- Greift gegnerische Hubschrauber automatisch an.
+- Besitzt eine begrenzte Munitionskapazität.
+
+### 5. Bergepanzer
+
+- Kann beschädigte Fahrzeuge reparieren.
+- Kann bestimmte zerstörte Fahrzeuge bergen, sofern das Spielsystem dies unterstützt.
+- Besitzt nur geringe Kampffähigkeiten.
+
+### 6. Schwerer Artilleriepanzer
+
+- Hohe Feuerkraft.
+- Große Reichweite.
+- Langsame Bewegung.
+- Hohe Produktionskosten.
+
+### 7. Mobiler Kommandoposten
+
+- Kann als vorgeschobene Unterstützungsstation eingesetzt werden.
+- Verbessert die Sichtweite in seiner Umgebung.
+- Kann Einheiten in der Nähe unterstützen.
+
+Alle Fahrzeuge müssen korrekt in das bestehende Bewegungs-, Kollisions- und Kampfsystem integriert werden.
+
+---
+
+# 5. Neue Luftfahrzeuge und Hubschrauber
+
+Dies ist eine besonders wichtige Erweiterung.
+
+Implementiere ein vollständiges Luftfahrzeugsystem.
+
+Hubschrauber sollen sich deutlich von Bodenfahrzeugen unterscheiden.
+
+Sie können:
+
+- Über Hindernisse fliegen.
+- Wälder und Gebäude überqueren.
+- Unterschiedliche Flughöhen beziehungsweise eine visuelle Höhenstaffelung besitzen.
+- Eigenständig Ziele suchen.
+- Angriffe aus der Luft durchführen.
+- Zur Basis zurückkehren.
+- Repariert und aufgetankt werden.
+
+Die Flugbewegung soll flüssig und realistisch wirken.
+
+## Folgende Hubschrauber sollen implementiert werden:
+
+### 1. Leichter Aufklärungshubschrauber
+
+Aufgaben:
+
+- Erkundung der Karte.
+- Gegnerische Einheiten entdecken.
+- Große Sichtweite.
+- Hohe Geschwindigkeit.
+- Geringe Bewaffnung.
+
+### 2. Kampfhubschrauber
+
+Aufgaben:
+
+- Bekämpfung gegnerischer Infanterie.
+- Bekämpfung leichter Fahrzeuge.
+- Bewaffnung mit Bordkanone und Raketen.
+- Mittlere Panzerung.
+- Hohe Angriffskraft.
+
+### 3. Schwerer Kampfhubschrauber
+
+Aufgaben:
+
+- Bekämpfung schwerer Fahrzeuge.
+- Hoher Schaden.
+- Starke Bewaffnung.
+- Hohe Produktionskosten.
+- Begrenzte Munitionskapazität.
+
+### 4. Sanitätshubschrauber
+
+Aufgaben:
+
+- Unterstützt verletzte Infanterie.
+- Kann Einheiten aufnehmen und zur Basis transportieren.
+- Verfügt über keine offensive Bewaffnung.
+
+---
+
+# 5. Eigenständiges Flugphysik- und Bewegungssystem
+
+Entwickle ein separates System für Luftfahrzeuge.
+
+Anforderungen:
+
+- Luftfahrzeuge dürfen Gebäude überfliegen.
+- Luftfahrzeuge dürfen Wälder überfliegen.
+- Luftfahrzeuge müssen trotzdem die Kartengrenzen beachten.
+- Hubschrauber können sich frei über der Karte bewegen.
+- Hubschrauber benötigen eigene Bewegungsanimationen.
+- Hubschrauber benötigen eine rotierende Rotoranimation.
+- Die Flugrichtung muss grafisch erkennbar sein.
+- Hubschrauber müssen eigenständig landen und starten können.
+
+Implementiere eine visuelle Flughöhe.
+
+Die Flughöhe soll durch Schatten, Skalierung und Darstellung über Bodeneinheiten erkennbar sein.
+
+Die eigentliche Spielposition und die grafische Flughöhe müssen getrennt verwaltet werden.
+
+Implementiere außerdem eine Tankanzeige.
+
+Hubschrauber benötigen Treibstoff und müssen regelmäßig zu einem Flugplatz zurückkehren.
+
+Wenn der Treibstoff knapp wird, soll der Spieler eine Warnmeldung erhalten.
+
+---
+
+# 6. Flugplatz und Luftfahrzeugproduktion
+
+Der Flugplatz erhält eine eigene Benutzeroberfläche.
+
+Dort werden folgende Informationen angezeigt:
+
+- Vorhandene Hubschrauber.
+- Aktueller Produktionsfortschritt.
+- Produktionswarteschlange.
+- Verfügbare Stellplätze.
+- Treibstoffvorrat.
+- Reparaturstatus.
+
+Der Spieler kann dort neue Hubschrauber produzieren.
+
+Jeder Hubschrauber benötigt:
+
+- Metall.
+- Öl.
+- Geld.
+- Eine bestimmte Produktionszeit.
+
+Hubschrauber sollen nach der Produktion automatisch auf einem freien Stellplatz erscheinen.
+
+Wenn alle Stellplätze belegt sind, darf keine weitere Produktion abgeschlossen werden, bis ein Platz verfügbar ist.
+
+---
+
+# 7. Luftabwehrsystem
+
+Integriere ein vollständiges Luftabwehrsystem.
+
+Folgende Einheiten und Gebäude können Luftziele bekämpfen:
+
+- Luftabwehrstellung.
+- Mobile Flugabwehr.
+- Flugabwehrsoldat.
+- Geeignete gegnerische Hubschrauber.
+
+Luftabwehreinheiten müssen ausschließlich geeignete Luftziele priorisieren.
+
+Normale Panzer und Infanterie sollen Luftfahrzeuge nur angreifen können, wenn sie über eine entsprechend konfigurierte Waffe verfügen.
+
+Implementiere eine nachvollziehbare Zielerkennung.
+
+Luftfahrzeuge sollen durch konzentrierte Flugabwehrangriffe zerstört werden können.
+
+---
+
+# 8. Neue militärische Produktionssysteme
+
+Erweitere die bestehenden Produktionsmenüs.
+
+Neue Produktionsorte:
+
+- Kaserne: Infanterie.
+- Panzerfabrik: Bodenfahrzeuge.
+- Flugplatz: Hubschrauber.
+- Munitionsfabrik: Munition.
+- Forschungslabor: Technologien.
+
+Jede Produktion benötigt:
+
+- Ressourcenprüfung.
+- Produktionszeit.
+- Produktionswarteschlange.
+- Fortschrittsanzeige.
+- Abbruchmöglichkeit.
+
+Alle Produktionssysteme müssen miteinander kompatibel sein.
+
+---
+
+# 9. Erweiterte Gegner-KI
+
+Die gegnerische KI muss ebenfalls alle neuen Funktionen verwenden können.
+
+Die KI soll:
+
+- Flugplätze bauen.
+- Hubschrauber produzieren.
+- Luftabwehr errichten.
+- Bodenfahrzeuge produzieren.
+- Neue Infanterieeinheiten ausbilden.
+- Angriffe kombinieren.
+- Luftangriffe durchführen.
+- Transporthubschrauber taktisch einsetzen.
+- Ihre Basis gegen Luftangriffe schützen.
+
+Implementiere unterschiedliche Angriffstypen:
+
+1. Infanterieangriff.
+2. Panzerangriff.
+3. Artillerieangriff.
+4. Luftangriff.
+5. Kombinierter Großangriff.
+
+Die KI soll ihre Strategie an die Einheiten des Spielers anpassen.
+
+Wenn der Spieler viele Hubschrauber einsetzt, soll die KI mehr Flugabwehr produzieren.
+
+Wenn der Spieler viele Panzer produziert, soll die KI mehr Panzerabwehr einsetzen.
+
+---
+
+# 10. Neue Benutzeroberfläche
+
+Erweitere das bestehende Interface.
+
+Implementiere:
+
+- Neue Gebäudekategorien.
+- Neue Fahrzeugkategorien.
+- Luftfahrzeugproduktion.
+- Flugplatzverwaltung.
+- Tankanzeigen.
+- Munitionsanzeigen.
+- Reparaturanzeigen.
+- Luftabwehrwarnungen.
+- Statusanzeigen für Luftfahrzeuge.
+
+Die Benutzeroberfläche muss optisch zum bestehenden IRON DOMINION passen.
+
+---
+
+# 11. Technische Umsetzung
+
+Analysiere zunächst die bestehende Architektur.
+
+Erweitere die vorhandenen Systeme, statt unnötig parallele Systeme zu schaffen.
+
+Prüfe insbesondere:
+
+- Unit.ts
+- Vehicle.ts
+- Building.ts
+- CombatSystem.ts
+- MovementSystem.ts
+- ProductionSystem.ts
+- ResourceSystem.ts
+- EnemyAI.ts
+
+Erstelle bei Bedarf zusätzliche Module:
+
+- Aircraft.ts
+- Helicopter.ts
+- AircraftMovementSystem.ts
+- AircraftCombatSystem.ts
+- AircraftFuelSystem.ts
+- AirbaseSystem.ts
+- AirDefenseSystem.ts
+- TransportSystem.ts
+
+Verwende gemeinsame Schnittstellen für Boden- und Lufteinheiten.
+
+Nutze datengetriebene Konfigurationen für alle neuen Einheiten und Gebäude.
+
+Vermeide doppelte Kampflogik.
+
+Die bestehenden Einheiten und Gebäude müssen weiterhin funktionieren.
+
+---
+
+# 12. Entwicklungsreihenfolge
+
+Arbeite in folgender Reihenfolge:
+
+Phase 1:
+Neue Gebäude und Produktionsmenüs.
+
+Phase 2:
+Neue Infanterieeinheiten.
+
+Phase 3:
+Neue Bodenfahrzeuge.
+
+Phase 4:
+Luftfahrzeugsystem und Hubschrauber.
+
+Phase 5:
+Flugplatz, Treibstoff und Reparatur.
+
+Phase 6:
+Luftabwehrsystem.
+
+Phase 7:
+Erweiterte Gegner-KI.
+
+Phase 8:
+Grafiken, Animationen, Sound und Balancing.
+
+Arbeite jede Phase vollständig ab und teste sie, bevor du mit der nächsten beginnst.
+
+---
+
+# 13. Verbindliche Qualitätsanforderungen
+
+- Alle neuen Einheiten müssen tatsächlich produzierbar sein.
+- Alle neuen Gebäude müssen tatsächlich gebaut werden können.
+- Alle Einheiten müssen steuerbar sein.
+- Hubschrauber müssen fliegen können.
+- Hubschrauber müssen Ziele angreifen können.
+- Luftabwehr muss funktionieren.
+- Transporthubschrauber müssen Infanterie transportieren können.
+- Treibstoff muss korrekt berechnet werden.
+- Reparatur muss funktionieren.
+- Die KI muss neue Einheiten verwenden können.
+- Ressourcen müssen korrekt abgezogen werden.
+- Bestehende Spielfunktionen dürfen nicht beschädigt werden.
+
+Teste die neuen Systeme mit automatisierten Tests und durch tatsächliche Spielabläufe.
+
+Behaupte nicht, dass eine Funktion fertig ist, wenn sie nur teilweise implementiert wurde.
+
+Aktualisiere DEVELOPMENT_STATUS.md.
+
+Beginne mit einer Analyse des vorhandenen Projekts und implementiere anschließend Phase 1.
+
+Liefere nach Abschluss jeder Phase eine Zusammenfassung der Änderungen und der Testergebnisse.

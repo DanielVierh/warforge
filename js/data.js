@@ -12,9 +12,11 @@ const DMG = {
   ap:     { inf: 0.35, veh: 1.6, bld: 1.0 },
   shell:  { inf: 0.6, veh: 1.2, bld: 1.3 },
   art:    { inf: 1.3, veh: 1.0, bld: 1.5 },
-  sniper: { inf: 2.0, veh: 0.15, bld: 0.1 }
+  sniper: { inf: 2.0, veh: 0.15, bld: 0.1 },
+  flak: { inf: 0, veh: 0, bld: 0, air: 1 },
+  missile: { inf: 0, veh: 0, bld: 0, air: 1 }
 };
-const DMG_NAMES = { bullet: 'Gewehr', mg: 'Maschinengewehr', ap: 'Panzerabwehr', shell: 'Kanone', art: 'Artillerie', sniper: 'Präzision' };
+const DMG_NAMES = { bullet: 'Gewehr', mg: 'Maschinengewehr', ap: 'Panzerabwehr', shell: 'Kanone', art: 'Artillerie', sniper: 'Präzision', flak: 'Flugabwehr', missile: 'Flugabwehrrakete' };
 
 const BUILDINGS = {
   hq: { name: 'Kommandozentrale', w: 4, h: 4, hp: 2800, cost: { metal: 0, oil: 0, money: 0 }, time: 1, power: 40, buildable: false, height: 26,
@@ -40,9 +42,30 @@ const BUILDINGS = {
   radar: { name: 'Radarstation', w: 2, h: 2, hp: 500, cost: { metal: 250, oil: 0, money: 300 }, time: 22, power: -30, height: 20,
     sight: 17, armor: 0.2, req: ['power', 'lab'], desc: 'Vergrößert die Sichtweite stark und zeigt gegnerische Bewegungen auf der Minimap.' },
   repair: { name: 'Reparaturstation', w: 3, h: 3, hp: 650, cost: { metal: 200, oil: 0, money: 200 }, time: 18, power: -15, height: 12,
-    sight: 6, armor: 0.2, req: ['factory'], desc: 'Repariert Fahrzeuge in der Nähe sowie beschädigte Gebäude der Basis.' }
+    sight: 6, armor: 0.2, req: ['factory'], desc: 'Repariert Fahrzeuge in der Nähe sowie beschädigte Gebäude der Basis.' },
+  airfield: { name: 'Flugplatz', w: 4, h: 4, hp: 1100, cost: { metal: 500, oil: 150, money: 450 }, time: 35, power: -35, height: 18, sight: 8, armor: 0.25, req: ['factory'], prod: 'airfield', slots: 4,
+    desc: 'Vier Stellplätze. Hubschrauberproduktion, Betankung und Reparatur folgen mit dem Luftfahrzeugsystem.' },
+  flak: { name: 'Luftabwehrstellung', w: 2, h: 2, hp: 650, cost: { metal: 220, oil: 40, money: 180 }, time: 18, power: -15, height: 14, sight: 11, armor: 0.25, req: ['barracks'], turret: true,
+    w_: { type: 'flak', dmg: 18, cd: 0.5, range: 10, proj: 'bullet', sfx: 'mg', targets: ['air'] },
+    desc: 'Automatische Flugabwehr. Im Militärhauptquartier kann ihr Schaden verbessert werden. Luftziele folgen in einer späteren Phase.' },
+  missile_defense: { name: 'Raketenabwehr', w: 2, h: 2, hp: 700, cost: { metal: 300, oil: 100, money: 280 }, time: 24, power: -25, height: 18, sight: 10, armor: 0.3, req: ['factory'], turret: true,
+    w_: { type: 'missile', dmg: 95, cd: 2.2, range: 8, proj: 'rocket', sfx: 'rocket', targets: ['air'] },
+    desc: 'Starke Flugabwehrraketen mit begrenzter Reichweite. Luftziele folgen in einer späteren Phase.' },
+  military_hq: { name: 'Militärisches Hauptquartier', w: 3, h: 3, hp: 1200, cost: { metal: 400, oil: 80, money: 400 }, time: 30, power: -25, height: 24, sight: 9, armor: 0.3, req: ['barracks', 'power'],
+    desc: 'Erhöht die Produktionsgeschwindigkeit von Kampfeinheiten um 15 % und schaltet militärische Forschung frei.' },
+  workshop: { name: 'Panzerwerkstatt', w: 3, h: 3, hp: 800, cost: { metal: 250, oil: 50, money: 250 }, time: 22, power: -20, height: 16, sight: 6, armor: 0.25, req: ['factory'],
+    desc: 'Repariert Fahrzeuge in der Nähe schneller und kostenlos. Fahrzeuge können sie mit R anfahren.' },
+  comms: { name: 'Kommunikationszentrum', w: 2, h: 2, hp: 650, cost: { metal: 300, oil: 50, money: 350 }, time: 25, power: -30, height: 25, sight: 18, armor: 0.2, req: ['power', 'barracks'],
+    desc: 'Erweitert die Sicht und aktiviert bei ausreichender Energie die Radaraufklärung.' },
+  artillery_post: { name: 'Artilleriestellung', w: 3, h: 3, hp: 850, cost: { metal: 400, oil: 80, money: 320 }, time: 28, power: -20, height: 16, sight: 10, armor: 0.3, req: ['factory', 'ammo_factory'], turret: true,
+    w_: { type: 'art', dmg: 80, cd: 4, range: 15, proj: 'artillery', sfx: 'art', splash: 2, ammo: 1, noLead: true },
+    desc: 'Große Reichweite und Flächenschaden. Verbraucht pro Schuss eine Granate aus der Munitionsfabrik.' },
+  hospital: { name: 'Militärisches Lazarett', w: 3, h: 2, hp: 700, cost: { metal: 220, oil: 20, money: 220 }, time: 20, power: -15, height: 16, sight: 6, armor: 0.2, req: ['barracks'], heal: 12, healCapacity: 3, healRange: 5,
+    desc: 'Heilt bis zu drei verbündete Infanteristen gleichzeitig in der Nähe.' },
+  ammo_factory: { name: 'Munitionsfabrik', w: 3, h: 3, hp: 800, cost: { metal: 250, oil: 50, money: 220 }, time: 22, power: -20, height: 20, sight: 6, armor: 0.25, req: ['factory'], prod: 'ammo_factory',
+    desc: 'Produziert Artilleriemunition in einer eigenen Warteschlange.' }
 };
-const BUILD_ORDER = ['power', 'mine', 'refinery', 'barracks', 'factory', 'lab', 'turret_mg', 'turret_cannon', 'radar', 'repair'];
+const BUILD_ORDER = ['power', 'mine', 'refinery', 'barracks', 'factory', 'lab', 'turret_mg', 'turret_cannon', 'radar', 'repair', 'military_hq', 'workshop', 'hospital', 'comms', 'ammo_factory', 'artillery_post', 'flak', 'missile_defense', 'airfield'];
 
 const UNITS = {
   worker: { name: 'Sammler', cls: 'veh', from: 'hq', cost: { metal: 100, oil: 0, money: 0 }, time: 10, hp: 140, speed: 85, armor: 0.1, sight: 7, r: 11, pop: 1, carry: 40, body: 'worker',
@@ -80,8 +103,14 @@ const UNITS = {
 const PROD_LISTS = {
   hq: ['worker'],
   barracks: ['rifle', 'mg', 'at', 'sniper', 'medic'],
-  factory: ['jeep', 'apc', 'medium', 'heavy', 'artillery']
+  factory: ['jeep', 'apc', 'medium', 'heavy', 'artillery'],
+  airfield: [],
+  ammo_factory: ['shells']
 };
+const AMMO_PRODUCTS = {
+  shells: { name: 'Artilleriegranaten ×8', from: 'ammo_factory', cost: { metal: 60, oil: 0, money: 30 }, time: 12, amount: 8, desc: 'Munition für die Artilleriestellung.' }
+};
+function productDef(type) { return UNITS[type] || AMMO_PRODUCTS[type]; }
 
 const TECHS = {
   weapons1: { name: 'Waffen I', branch: 'Waffen', cost: { metal: 200, oil: 50, money: 250 }, time: 30, desc: '+15 % Schaden aller Einheiten und Türme.', mod: { dmg: 0.15 } },
@@ -99,7 +128,9 @@ const TECHS = {
   heavy: { name: 'Schwere Panzer', branch: 'Freischaltung', cost: { metal: 500, oil: 150, money: 500 }, time: 50, req: 'armor1', desc: 'Schaltet den Schweren Kampfpanzer frei.', unlocks: 'heavy' },
   artillery: { name: 'Artillerie-Programm', branch: 'Freischaltung', cost: { metal: 450, oil: 100, money: 450 }, time: 45, req: 'weapons1', desc: 'Schaltet die Artillerie frei.', unlocks: 'artillery' },
   fortify: { name: 'Befestigungen', branch: 'Gebäude', cost: { metal: 300, oil: 50, money: 350 }, time: 40, req: 'armor1', desc: 'Schaltet den Kanonenturm frei.', unlocks: 'turret_cannon' },
-  bldhp: { name: 'Verstärkte Bauweise', branch: 'Gebäude', cost: { metal: 400, oil: 0, money: 500 }, time: 45, req: 'fortify', desc: 'Alle Gebäude erhalten +30 % Lebenspunkte.', mod: { bhp: 0.3 } }
+  bldhp: { name: 'Verstärkte Bauweise', branch: 'Gebäude', cost: { metal: 400, oil: 0, money: 500 }, time: 45, req: 'fortify', desc: 'Alle Gebäude erhalten +30 % Lebenspunkte.', mod: { bhp: 0.3 } },
+  military_tactics: { name: 'Militärtaktik', branch: 'Waffen', cost: { metal: 300, oil: 80, money: 350 }, time: 35, building: 'military_hq', desc: '+10 % Waffenschaden. Benötigt ein militärisches Hauptquartier.', mod: { dmg: 0.1 } },
+  air_defense: { name: 'Flugabwehr-Optimierung', branch: 'Gebäude', cost: { metal: 250, oil: 60, money: 300 }, time: 30, building: 'military_hq', desc: '+25 % Schaden der Luftabwehrstellung und Raketenabwehr.' }
 };
 const TECH_BRANCHES = ['Waffen', 'Panzerung', 'Produktion', 'Wirtschaft', 'Freischaltung', 'Gebäude'];
 

@@ -230,6 +230,59 @@ const BLD_DRAW = {
     c.fillStyle = o.active ? '#7dffb0' : '#888'; c.beginPath(); c.arc(ax, y + 24, 4, 0, TAU); c.fill();
     c.fillStyle = o.team; c.fillRect(x + 2, y + h - 6, w - 4, 3);
     c.strokeStyle = '#eee'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + w * 0.5 - 8, y + h * 0.58); c.lineTo(x + w * 0.5 + 8, y + h * 0.58); c.moveTo(x + w * 0.5, y + h * 0.58 - 8); c.lineTo(x + w * 0.5, y + h * 0.58 + 8); c.stroke();
+  },
+  airfield(c, x, y, w, h, o) {
+    c.fillStyle = '#535c5b'; c.fillRect(x + 2, y + 2, w - 4, h - 4);
+    c.strokeStyle = '#e8d879'; c.lineWidth = 2; c.setLineDash([8, 6]); c.strokeRect(x + 5, y + 5, w - 10, h - 10); c.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      const px = x + w * (0.25 + (i % 2) * 0.5), py = y + h * (0.38 + Math.floor(i / 2) * 0.4);
+      c.strokeStyle = '#deded0'; c.beginPath(); c.arc(px, py, w * 0.13, 0, TAU); c.stroke();
+      c.fillStyle = '#eee'; c.font = 'bold 16px sans-serif'; c.textAlign = 'center'; c.fillText('H', px, py + 5);
+    }
+    box(c, x + 5, y + 6, w - 10, h * 0.16, 15, '#8a9690', '#606b64');
+    c.fillStyle = o.team; c.fillRect(x + 5, y + h - 6, w - 10, 3);
+  },
+  flak(c, x, y, w, h, o) {
+    BLD_DRAW.turret_cannon(c, x, y, w, h, o);
+    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(o.ang);
+    c.fillStyle = '#202923'; c.fillRect(4, -9, 29, 4); c.fillRect(4, 5, 29, 4);
+    c.fillStyle = '#ddd'; c.fillRect(-6, -2, 8, 4); c.restore();
+  },
+  missile_defense(c, x, y, w, h, o) {
+    c.fillStyle = '#515b50'; c.fillRect(x + 4, y + 4, w - 8, h - 8);
+    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(o.ang);
+    c.fillStyle = '#46543e'; c.fillRect(-16, -18, 30, 36);
+    c.fillStyle = '#c9d1c7';
+    for (let i = 0; i < 3; i++) { c.fillRect(-5, -14 + i * 10, 24, 6); c.fillStyle = '#da7659'; c.fillRect(16, -14 + i * 10, 4, 6); c.fillStyle = '#c9d1c7'; }
+    c.fillStyle = o.team; c.fillRect(-14, -4, 5, 8); c.restore();
+  },
+  military_hq(c, x, y, w, h, o) {
+    BLD_DRAW.hq(c, x, y, w, h, o);
+    c.fillStyle = '#f0d26c'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('★', x + w * 0.73, y + h * 0.7);
+  },
+  workshop(c, x, y, w, h, o) {
+    BLD_DRAW.repair(c, x, y, w, h, o);
+    c.fillStyle = '#d9a21b'; c.font = 'bold 19px sans-serif'; c.textAlign = 'center'; c.fillText('W', x + w * 0.5, y + h * 0.85);
+  },
+  comms(c, x, y, w, h, o) {
+    BLD_DRAW.radar(c, x, y, w, h, o);
+    c.strokeStyle = '#d9a21b'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + w * 0.25, y + h * 0.45); c.lineTo(x + w * 0.25, y - 25); c.stroke();
+    c.strokeStyle = '#bceaff'; c.lineWidth = 2; c.beginPath(); c.arc(x + w * 0.25, y - 22, 8, Math.PI, 0); c.stroke();
+  },
+  artillery_post(c, x, y, w, h, o) {
+    c.fillStyle = '#776d50'; c.fillRect(x + 3, y + 3, w - 6, h - 6);
+    BLD_DRAW.turret_cannon(c, x, y, w, h, o);
+    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(o.ang);
+    c.fillStyle = '#343a35'; c.fillRect(8, -5, w * 0.48, 10); c.fillStyle = '#555f51'; c.fillRect(w * 0.42, -7, 9, 14); c.restore();
+  },
+  hospital(c, x, y, w, h, o) {
+    BLD_DRAW.barracks(c, x, y, w, h, o);
+    c.fillStyle = '#eee'; c.fillRect(x + w * 0.38, y + h * 0.18 - 14, w * 0.24, h * 0.35);
+    c.fillStyle = '#c33'; c.fillRect(x + w * 0.47, y + h * 0.2 - 14, w * 0.06, h * 0.3); c.fillRect(x + w * 0.4, y + h * 0.3 - 14, w * 0.2, h * 0.1);
+  },
+  ammo_factory(c, x, y, w, h, o) {
+    BLD_DRAW.factory(c, x, y, w, h, o);
+    c.fillStyle = '#e5c25b'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.fillText('AMMO', x + w / 2, y + h * 0.5);
   }
 };
 
@@ -750,7 +803,7 @@ class Renderer {
     }
     if (b.built && b.queue.length && b.owner === 0 && o.showQueue) {
       const bw = Math.max(30, w * 0.7), bx = b.x - bw / 2, by = y - b.def.height - 4;
-      const q = b.queue[0], tot = UNITS[q.type].time * this.g.players[0].mods.prod;
+      const q = b.queue[0], tot = productDef(q.type).time * this.g.players[0].mods.prod;
       c.fillStyle = '#4aa8ff'; c.fillRect(bx, by + 1, bw * clamp(q.t / tot, 0, 1), 2);
     }
     if (b.built && (b.def.node) && !b.node) {
@@ -879,6 +932,10 @@ class Renderer {
       const s = Math.min(50 / w, 50 / (h + d.height));
       c.translate(28, 28 + 2); c.scale(s, s); c.translate(-w / 2, -(h - d.height) / 2);
       BLD_DRAW[type](c, 0, 0, w, h, { team: PLAYER_COLORS[0], t: 0.3, ang: -Math.PI / 2, active: true, recoil: 0 });
+    } else if (kind === 'a') {
+      c.fillStyle = '#d5b75d'; c.fillRect(18, 12, 20, 32);
+      c.beginPath(); c.moveTo(18, 12); c.lineTo(28, 3); c.lineTo(38, 12); c.fill();
+      c.fillStyle = '#754c35'; c.fillRect(18, 38, 20, 6);
     } else {
       const d = UNITS[type];
       c.translate(28, 28); c.scale(1.5 * (d.cls === 'inf' ? 1.3 : 1), 1.5 * (d.cls === 'inf' ? 1.3 : 1)); c.rotate(-Math.PI / 2 + 0.5);

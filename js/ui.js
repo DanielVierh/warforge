@@ -74,7 +74,8 @@ class UI {
       Eine optionale Schutzzeit schützt deine Einheiten und Gebäude; du darfst selbst angreifen. Im Überlebensmodus beginnen die Wellen danach.
       Auf Touchscreens wählt Antippen aus oder erteilt Befehle, Ziehen verschiebt die Karte und zwei Finger zoomen.
       „Mehrfach“ aktiviert additive Auswahl und Auswahlrahmen. „Bauen &amp; Befehle“ öffnet Bau, Produktion und Befehle.
-      Bauplätze werden angetippt und anschließend bestätigt.</div>
+      Bei Auswahl einer Kaserne oder Panzerfabrik öffnet sich die Produktion automatisch.
+      Nach dem Schließen setzt ein Tippen auf das Gelände den Sammelpunkt. Bauplätze werden angetippt und anschließend bestätigt.</div>
       <div class="btnrow"><button class="btn" data-act="close">Zurück</button></div>`);
     add('pause', 'dim', `<h2>Pause</h2><div class="menu">
       <button class="btn" data-act="resume">Weiter spielen</button>
@@ -464,13 +465,15 @@ class UI {
   setSel(list, keepTab) {
     list = list.filter(e => e && !e.dead && !e.inside);
     this.sel = list; this.selSet = new Set(list);
+    const f = list[0];
+    const mobileProduction = !keepTab && this.app.touchMode && list.length === 1 && f.kind === 'building' && f.owner === 0 && (f.type === 'barracks' || f.type === 'factory');
     if (!keepTab) {
-      const f = list[0];
       if (!f) this.tab = 'build';
-      else if (f.kind === 'building' && f.owner === 0 && f.built && UI_PROD_BUILDINGS.indexOf(f.type) >= 0) this.tab = 'prod';
+      else if (mobileProduction || (f.kind === 'building' && f.owner === 0 && f.built && UI_PROD_BUILDINGS.indexOf(f.type) >= 0)) this.tab = 'prod';
       else this.tab = 'cmd';
     }
     this.cardSig = '';
+    if (mobileProduction) this.setMobileMenu(true);
   }
 
   ownUnits() { return this.sel.filter(e => e.kind === 'unit' && e.owner === 0); }
@@ -1120,6 +1123,10 @@ class UI {
         }
         const info = document.createElement('div'); info.className = 'empty'; info.style.padding = '6px';
         info.textContent = sel0.type === 'airfield' ? 'Hubschrauber starten auf freien Stellplätzen. Betankung verbraucht Öl; bei voller Belegung wartet die Produktion.' : sel0.type === 'ammo_factory' ? 'Munition wird dem gemeinsamen Vorrat hinzugefügt.' : this.app.touchMode ? 'Gelände antippen setzt den Sammelpunkt.' : 'Rechtsklick ins Gelände setzt den Sammelpunkt.';
+        card.appendChild(info);
+      } else if (this.app.touchMode && sel0 && sel0.kind === 'building' && sel0.owner === 0 && !sel0.built && (sel0.type === 'barracks' || sel0.type === 'factory')) {
+        const info = document.createElement('div'); info.className = 'empty';
+        info.textContent = 'Das Gebäude wird noch gebaut. Produktion und Sammelpunkt sind nach der Fertigstellung verfügbar.';
         card.appendChild(info);
       } else {
         const list = g.buildings.filter(b => b.owner === 0 && b.built && !b.dead && UI_PROD_BUILDINGS.indexOf(b.type) >= 0);

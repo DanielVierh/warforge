@@ -96,6 +96,54 @@ test('mobile command menu closes for valid construction but stays open on errors
   assert.equal($('touch-actions')['aria-expanded'], 'false');
 });
 
+test('touching a barracks or factory opens production and preserves selection for rally points', () => {
+  for (const [type, multiSelect] of [['barracks', false], ['factory', true]]) {
+    const { game, ui, touch, $ } = harness();
+    const building = game.addBuilding(type, 0, 30, 30, true);
+    ui.updateSelInfo = () => {};
+    ui.updateCmdCard = () => {};
+    ui.msgs = [];
+    touch.selectionMode = multiSelect;
+
+    tap(touch, building.x, building.y);
+    assert.equal(ui.sel[0], building);
+    assert.equal(ui.tab, 'prod');
+    assert.equal($('bottompanel').classList.contains('mobile-open'), true);
+
+    ui.setMobileMenu(false);
+    assert.equal(ui.sel[0], building);
+    const x = building.x + 8 * TS, y = building.y + 8 * TS;
+    assert.equal(ui.pickTouch(x, y), null);
+    tap(touch, x, y);
+    assert.equal(building.rally.x, x);
+    assert.equal(building.rally.y, y);
+    assert.equal(ui.sel[0], building);
+    assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+  }
+});
+
+test('automatic production menu is limited to mobile player buildings and explicit selection', () => {
+  const { app, game, ui, $ } = harness();
+  const unfinished = game.addBuilding('barracks', 0, 30, 30, false);
+  const enemy = game.addBuilding('factory', 1, 35, 35, true);
+  ui.updateSelInfo = () => {};
+  ui.updateCmdCard = () => {};
+
+  ui.setSel([unfinished]);
+  assert.equal(ui.tab, 'prod');
+  assert.equal($('bottompanel').classList.contains('mobile-open'), true);
+  ui.setMobileMenu(false);
+  ui.setSel([unfinished], true);
+  assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+  ui.setSel([enemy]);
+  assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+  ui.setSel([game.buildings.find(b => b.owner === 0 && b.type === 'hq')]);
+  assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+  app.touchMode = false;
+  ui.setSel([unfinished]);
+  assert.equal($('bottompanel').classList.contains('mobile-open'), false);
+});
+
 test('research refresh keeps its close control and scroll position', () => {
   const { ui, $ } = harness();
   const content = {

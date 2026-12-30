@@ -259,3 +259,15 @@ Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
   320 × 568, 390 × 844 und 568 × 320, Bauplatzwahl per simuliertem Touch und
   Bestätigung, Produktionsauftrag und -abbruch, Forschungsdialog sowie
   Desktop-Tooltips. Echte Mobilgeräte wurden nicht geprüft.
+
+# Entwicklungsstand: Update 8 – Mobile Produktionsgebäude
+
+- Die Auswahl einer eigenen Kaserne oder Panzerfabrik öffnet mobil das
+  Produktionsmenü. Noch unfertige Gebäude zeigen einen Hinweis bis zum
+  Bauabschluss.
+- Nach dem Schließen bleibt das Gebäude ausgewählt; ein Tippen auf das Gelände
+  setzt seinen Sammelpunkt, auch bei aktivierter Mehrfachauswahl. Die
+  Desktop-Bedienung bleibt unverändert.
+- `node --test tests/*.test.js`: 44 Tests bestanden. Im Browser wurden
+  Hoch- und Querformat mit simulierten Touch-Eingaben sowie die Auswahl am
+  Desktop geprüft. Ein Test auf echten Mobilgeräten steht aus.

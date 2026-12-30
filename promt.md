@@ -1415,8 +1415,14 @@ Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
 - Baumenüs als Modal, welche über einen button aufgerufen werden anstatt unten alles immer anzuzeigen
 - Man kommt nicht aus dem forschungsmenü raus. Ein x oben rechts am fenster hinzufügen
 
-
 ## Update 7
+
 - Es soll bei der Forschung zwei neue items geben, um je 50 Einheiten mehr produzieren zu können.
 - Wenn Einheiten von Panzern oder Infantrie zerstört wird, sollen diese befördert werden und entsprechend bessere attribute erhalten.
--Textoverflow vermeiden
+  -Textoverflow vermeiden
+
+## Update 8
+
+**Mobile**
+
+- wenn man bei mobile eine Kaserne oder eine Panzerfabrik auswählt, soll das Baumenü erscheinen. Wenn man das Baumenü schließt, soll das ausgewählte gebäude ausgewählt bleiben, um einen sammelplatz zu bestimmen.

@@ -190,7 +190,7 @@ class TouchController {
       ui.hint(ui.placing.ok ? 'Bauplatz gewählt. Mit „Bau bestätigen“ bauen.' : ui.placing.reason);
     } else if (ui.cmd === 'attackmove' || ui.cmd === 'move') {
       ui.onMouseDown({ button: 0, clientX: x, clientY: y, shiftKey: false });
-    } else if (this.selectionMode) {
+    } else if (this.selectionMode && !ui.sel.some(e => e.owner === 0 && e.kind === 'building')) {
       const w = r.toWorld(x, y), hit = ui.pickTouch(w.x, w.y);
       if (hit && hit.owner === 0 && hit.kind === 'unit') {
         const selected = ui.ownUnits();

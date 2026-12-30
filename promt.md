@@ -1426,3 +1426,9 @@ Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
 **Mobile**
 
 - wenn man bei mobile eine Kaserne oder eine Panzerfabrik auswählt, soll das Baumenü erscheinen. Wenn man das Baumenü schließt, soll das ausgewählte gebäude ausgewählt bleiben, um einen sammelplatz zu bestimmen.
+
+## Update 9
+
+**Musik**
+
+- 2 neue Hintergrundlieder erstellen. Sollen eher rockig, militärisch sein.

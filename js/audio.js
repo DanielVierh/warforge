@@ -10,6 +10,8 @@ class AudioEngine {
     this.listener = { x: 0, y: 0, range: 1200 };
     this.intensity = 0;
     this.step = 0; this.nextT = 0; this.timer = null; this.engineLevel = 0;
+    this.song = 0;
+    this.songCount = 3;
   }
 
   init() {
@@ -140,7 +142,16 @@ class AudioEngine {
     const spb = 60 / 100 / 4;
     while (this.nextT < c.currentTime + 0.25) {
       this.musicStep(this.step, this.nextT);
-      this.nextT += spb; this.step = (this.step + 1) % 128;
+      this.nextT += spb;
+      this.advanceMusicStep();
+    }
+  }
+
+  advanceMusicStep() {
+    this.step++;
+    if (this.step >= 128) {
+      this.step = 0;
+      this.song = (this.song + 1) % this.songCount;
     }
   }
 
@@ -166,6 +177,12 @@ class AudioEngine {
   }
 
   musicStep(step, t) {
+    if (this.song === 1) return this.musicStepIronMarch(step, t);
+    if (this.song === 2) return this.musicStepSteelConvoy(step, t);
+    return this.musicStepFrontline(step, t);
+  }
+
+  musicStepFrontline(step, t) {
     const bar = Math.floor(step / 16) % 8, s16 = step % 16;
     const roots = [110, 110, 87.31, 87.31, 130.81, 130.81, 98, 98];
     const root = roots[bar];
@@ -193,6 +210,54 @@ class AudioEngine {
         const f = 110 * Math.pow(2, (m[1] + (I > 0.5 ? 0 : -12)) / 12);
         this.mTone('sawtooth', f, t, m[2] * 0.15, 0.1 + I * 0.05, 1800);
         this.mTone('square', f * 2, t, m[2] * 0.12, 0.03, 2200);
+      }
+    }
+  }
+
+  musicStepIronMarch(step, t) {
+    const bar = Math.floor(step / 16) % 8, s16 = step % 16;
+    const roots = [98, 98, 82.41, 82.41, 110, 110, 92.5, 92.5];
+    const root = roots[bar];
+    const I = this.intensity;
+    if (s16 % 2 === 0) this.mTone('square', root, t, 0.16, 0.2, 480);
+    if (s16 === 7 || s16 === 15) this.mTone('sawtooth', root * 2, t, 0.08, 0.11, 1400);
+    if (s16 === 0) {
+      const chord = [1, 1.2599, 1.4983];
+      for (const mul of chord) this.mTone('triangle', root * mul, t, 1.2, 0.06, 1100);
+    }
+    if (s16 === 0 || s16 === 8) this.mTone('sine', 95, t, 0.2, 0.52, 420);
+    if (s16 === 4 || s16 === 12) this.mNoise(t, 0.14, 'bandpass', 1700, 0.38);
+    if (s16 % 2 === 1) this.mNoise(t, 0.045, 'bandpass', 1450, 0.2 + I * 0.05);
+    if (I > 0.25 && s16 % 4 === 2) this.mNoise(t, 0.05, 'highpass', 6500, 0.14);
+    if (bar >= 4) {
+      const lead = { 4: [[0, 7, 4], [4, 10, 4], [8, 12, 4], [12, 10, 4]], 5: [[0, 7, 6], [8, 5, 4], [12, 7, 4]], 6: [[0, 10, 4], [4, 12, 4], [8, 14, 4], [12, 12, 4]], 7: [[0, 10, 8], [8, 7, 8]] }[bar] || [];
+      for (const n of lead) if (n[0] === s16) {
+        const f = root * Math.pow(2, n[1] / 12);
+        this.mTone('sawtooth', f, t, n[2] * 0.14, 0.12 + I * 0.04, 2100);
+      }
+    }
+  }
+
+  musicStepSteelConvoy(step, t) {
+    const bar = Math.floor(step / 16) % 8, s16 = step % 16;
+    const roots = [92.5, 92.5, 87.31, 87.31, 98, 98, 82.41, 82.41];
+    const root = roots[bar];
+    const I = this.intensity;
+    if (s16 % 4 === 0) this.mTone('sawtooth', root, t, 0.24, 0.23, 420);
+    if (s16 % 4 === 2) this.mTone('square', root * 2, t, 0.11, 0.1, 1200);
+    if (s16 === 0 || s16 === 8) this.mTone('sine', 85, t, 0.22, 0.54, 360);
+    if (s16 === 4 || s16 === 12) this.mNoise(t, 0.14, 'bandpass', 1850, 0.34);
+    if (s16 % 2 === 1) this.mNoise(t, 0.04, 'highpass', 7600, 0.1 + I * 0.06);
+    if (s16 === 0 || s16 === 8) {
+      const fifth = 1.4983;
+      this.mTone('triangle', root * 2, t, 0.9, 0.06, 1000);
+      this.mTone('triangle', root * 2 * fifth, t, 0.9, 0.05, 1000);
+    }
+    if (bar >= 4) {
+      const riff = { 4: [[0, 0, 2], [2, 3, 2], [4, 5, 4], [10, 3, 2], [12, 0, 4]], 5: [[0, -2, 4], [6, 0, 2], [8, 3, 2], [10, 5, 2], [12, 3, 4]], 6: [[0, 0, 2], [2, 3, 2], [4, 7, 4], [10, 5, 2], [12, 3, 4]], 7: [[0, -2, 6], [8, 0, 8]] }[bar] || [];
+      for (const n of riff) if (n[0] === s16) {
+        const f = root * Math.pow(2, n[1] / 12);
+        this.mTone('sawtooth', f * 2, t, n[2] * 0.12, 0.1 + I * 0.05, 1900);
       }
     }
   }

@@ -271,3 +271,15 @@ Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
 - `node --test tests/*.test.js`: 44 Tests bestanden. Im Browser wurden
   Hoch- und Querformat mit simulierten Touch-Eingaben sowie die Auswahl am
   Desktop geprüft. Ein Test auf echten Mobilgeräten steht aus.
+
+# Entwicklungsstand: Update 9 – Musik
+
+- Die Hintergrundmusik besitzt jetzt drei rotierende Stücke statt nur eines.
+  Neben dem bisherigen Thema laufen zwei neue Kompositionen mit rockiger,
+  militärischer Prägung („Iron March“ und „Steel Convoy“).
+- Der Wechsel erfolgt automatisch nach je 128 Taktschritten, sodass die
+  Musik im laufenden Spiel abwechslungsreicher bleibt, ohne bestehende
+  Lautstärke- oder Intensitätssteuerung zu ändern.
+- `node --test tests/*.test.js`: 46 Tests bestanden. Neue Tests in
+  `tests/update9.test.js` prüfen den Playlist-Wechsel und dass alle drei
+  Stücke eigene Noten-/Drum-Events erzeugen.

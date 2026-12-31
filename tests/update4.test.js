@@ -57,7 +57,7 @@ test('protection expires at the exact selected time and immediately permits atta
   }
 });
 
-test('player units and buildings cannot be targeted or damaged, while other combat continues', () => {
+test('during protection no faction can target or damage enemies', () => {
   const g = createGame(600, 'free', 2);
   const player = g.units.find(u => u.owner === 0 && u.type === 'rifle');
   const hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq');
@@ -71,16 +71,17 @@ test('player units and buildings cannot be targeted or damaged, while other comb
     g.damage(target, 100, w.type, attacker);
     assert.equal(target.hp, hp);
   }
-  assert.equal(g.canTarget(player, attacker), true);
-  assert.equal(g.canTarget(attacker, other), true);
+  assert.equal(g.canTarget(player, attacker), false);
+  assert.equal(g.canTarget(attacker, other), false);
   const otherHp = other.hp, playerHp = player.hp;
   g.impact({ src: attacker, owner: 1, dmg: 40, wtype: w.type, splash: 3 * TS, kind: 'shell' }, player.x, player.y, player);
   assert.equal(player.hp, playerHp);
-  assert.ok(other.hp < otherHp);
+  assert.equal(other.hp, otherHp);
   const attackerHp = attacker.hp;
   g.damage(attacker, 10, weaponOf(player.def).type, player);
-  assert.ok(attacker.hp < attackerHp);
+  assert.equal(attacker.hp, attackerHp);
   g.time = 600;
+  assert.equal(g.canTarget(attacker, other), true);
   g.damage(player, 10, w.type, attacker);
   assert.ok(player.hp < playerHp);
 });
@@ -118,7 +119,7 @@ test('automatic, explicit, existing unit and turret attacks respect protection',
   assert.equal(attacker.order, 'attack');
 });
 
-test('AI selects another AI rather than the protected player and can attack the player after expiry', () => {
+test('AI has no attack targets during protection and can attack after expiry', () => {
   const g = createGame(600, 'free', 2), ai = g.players[1].ai;
   ai.hq = g.buildings.find(b => b.owner === 1 && b.type === 'hq');
   const playerHQ = g.buildings.find(b => b.owner === 0 && b.type === 'hq');
@@ -130,13 +131,15 @@ test('AI selects another AI rather than the protected player and can attack the 
   const soldier = g.units.find(u => u.owner === 1 && u.type === 'rifle');
   soldier.x = ai.hq.x; soldier.y = ai.hq.y;
   assert.equal(ai.nearestEnemyHQ(), playerHQ);
-  assert.equal(ai.nearestEnemyHQ(true), otherHQ);
-  assert.equal(ai.pickTarget(soldier).owner, 2);
+  assert.equal(ai.nearestEnemyHQ(true), null);
+  assert.equal(ai.pickTarget(soldier), null);
   ai.launchAttack([soldier]);
-  assert.equal(ai.waveN, 1);
+  assert.equal(ai.waveN, 0);
   g.time = 600;
   assert.equal(ai.nearestEnemyHQ(true), playerHQ);
   assert.equal(ai.pickTarget(soldier).owner, 0);
+  ai.launchAttack([soldier]);
+  assert.equal(ai.waveN, 1);
 
   const onlyPlayer = createGame(600), soloAI = onlyPlayer.players[1].ai;
   soloAI.hq = onlyPlayer.buildings.find(b => b.owner === 1 && b.type === 'hq');

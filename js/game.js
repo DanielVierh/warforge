@@ -127,7 +127,10 @@ class Game {
   hostile(a, b) { return a !== b; }
   playerOf(id) { return this.players[id]; }
   protectionRemaining() { return Math.max(0, (this.cfg.protection || 0) - this.time); }
-  canAttack(attacker, target) { return target !== 0 || attacker === 0 || this.protectionRemaining() <= 0; }
+  canAttack(attacker, target) {
+    if (!this.hostile(attacker, target)) return false;
+    return this.protectionRemaining() <= 0;
+  }
 
   /* ---------- Entitäten ---------- */
   spawnUnit(type, owner, x, y) {

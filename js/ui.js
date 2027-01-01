@@ -87,6 +87,9 @@ class UI {
       <button class="btn sec" data-act="help">Steuerung &amp; Hilfe</button>
       <button class="btn sec" data-act="restart">Spiel neu starten</button>
       <button class="btn sec" data-act="quit">Zum Hauptmenü</button></div>`);
+    add('mp-menu', 'dim', `<h2>Menü</h2><p>Die Multiplayer-Partie läuft weiter.</p><div class="menu">
+      <button class="btn" data-act="resume">Weiter spielen</button>
+      <button class="btn sec" data-act="quit">Partie verlassen</button></div>`);
     add('saves', 'dim', '');
     add('tech', 'dim', '');
     add('result', 'dim', '');
@@ -203,7 +206,12 @@ class UI {
         if (i < MISSIONS.length) this.openBriefing(i); else app.quitToMenu();
         break;
       }
-      case 'techstart': { const r = app.game.startResearch(0, arg); if (!r.ok) this.error(r.reason); else this.renderTech(); break; }
+      case 'techstart': {
+        const r = app.game.startResearch(0, arg);
+        if (app.game.remote) r.then(result => { if (result.ok) this.renderTech(); });
+        else if (!r.ok) this.error(r.reason); else this.renderTech();
+        break;
+      }
       case 'techcancel': app.game.cancelResearch(0); this.renderTech(); break;
       case 'techclose': this.toggleTech(false); break;
     }
@@ -431,11 +439,11 @@ class UI {
       <tr><td>Gesammeltes Metall</td><td>${Math.floor(p.stats.metal)}</td></tr>
       <tr><td>Gefördertes Öl</td><td>${Math.floor(p.stats.oil)}</td></tr>
       <tr><td>Erwirtschaftetes Geld</td><td>${Math.floor(p.stats.money)}</td></tr></table>`;
-    let title = win ? 'SIEG' : 'NIEDERLAGE';
+    let title = result === 'draw' ? 'UNENTSCHIEDEN' : win ? 'SIEG' : 'NIEDERLAGE';
     if (cfg.mode === 'survival') title = 'ÜBERLEBT: ' + Math.max(0, g.wave.n - 1) + ' WELLEN';
-    let btns = `<button class="btn" data-act="restart">Neu starten</button>`;
+    let btns = cfg.mode === 'multiplayer' ? '' : `<button class="btn" data-act="restart">Neu starten</button>`;
     if (cfg.mode === 'campaign' && win && MISSIONS.findIndex(m => m.id === cfg.mission) + 1 < MISSIONS.length) btns = `<button class="btn" data-act="next">Nächste Mission</button>` + btns;
-    this.$('scr-result').innerHTML = `<div class="panel" style="min-width:440px"><div class="big-result ${win ? 'win' : 'lose'}" style="${cfg.mode === 'survival' ? 'font-size:30px;letter-spacing:3px' : ''}">${title}</div>${stats}
+    this.$('scr-result').innerHTML = `<div class="panel" style="min-width:440px"><div class="big-result ${win ? 'win' : result === 'draw' ? '' : 'lose'}" style="${cfg.mode === 'survival' ? 'font-size:30px;letter-spacing:3px' : ''}">${title}</div>${stats}
       <div class="btnrow">${btns}<button class="btn sec" data-act="quit">Hauptmenü</button></div></div>`;
     this.show(null); this.overlay('result');
     this.app.audio.play(win ? 'victory' : 'defeat');
@@ -653,6 +661,15 @@ class UI {
     this.updatePlacing();
     if (!pl.ok) { this.error(pl.reason || 'Ungültiger Bauplatz'); return; }
     const res = g.startBuild(0, pl.type, pl.tx, pl.ty);
+    if (g.remote) {
+      res.then(result => {
+        if (!result.ok || this.placing !== pl) return;
+        if (keep && g.canAfford(g.players[0], BUILDINGS[pl.type].cost)) this.updatePlacing();
+        else this.cancelModes();
+        this.cardSig = '';
+      });
+      return;
+    }
     if (!res.ok) { this.error(res.reason); return; }
     if (keep && g.canAfford(g.players[0], BUILDINGS[pl.type].cost)) { this.updatePlacing(); }
     else { this.cancelModes(); }
@@ -667,6 +684,7 @@ class UI {
     if (own[0].kind === 'building') {
       const b = own[0];
       if (b.built && ['hq', 'barracks', 'factory'].includes(b.type)) {
+        if (g.remote) { g.setRally(b, wx, wy); return; }
         let nodeId = -1;
         for (const n of g.map.nodes) if (n.amount > 0 && wx >= n.tx * TS && wx < (n.tx + 3) * TS && wy >= n.ty * TS && wy < (n.ty + 3) * TS) nodeId = n.id;
         b.rally = { x: wx, y: wy, node: nodeId };
@@ -748,8 +766,8 @@ class UI {
     this.lastGroupKey = n; this.lastGroupT = now;
   }
 
-  cmdStop() { for (const u of this.ownUnits()) this.app.game.stopUnit(u); this.app.audio.play('ui_ok'); }
-  cmdHold() { for (const u of this.ownUnits()) { this.app.game.stopUnit(u); u.hold = true; } this.app.audio.play('ui_ok'); }
+  cmdStop() { if (this.app.game.remote) this.app.game.stopUnits(this.ownUnits(), false); else for (const u of this.ownUnits()) this.app.game.stopUnit(u); this.app.audio.play('ui_ok'); }
+  cmdHold() { if (this.app.game.remote) this.app.game.stopUnits(this.ownUnits(), true); else for (const u of this.ownUnits()) { this.app.game.stopUnit(u); u.hold = true; } this.app.audio.play('ui_ok'); }
   cmdUnload() { for (const u of this.ownUnits()) if (u.cargo && u.cargo.length) this.app.game.orderUnload(u); }
   cmdRepair() {
     const g = this.app.game;
@@ -758,6 +776,7 @@ class UI {
   }
   cmdReturnAir() {
     const g = this.app.game;
+    if (g.remote) { g.returnAircraft(this.ownUnits().filter(u => u.cls === 'air' && !u.landed)); return; }
     let failed = false;
     for (const u of this.ownUnits().filter(u => u.cls === 'air' && !u.landed)) {
       if (u.order !== 'return_air' && !g.returnAir(u)) failed = true;
@@ -848,7 +867,7 @@ class UI {
       }
     }
     const cfg = this.app.lastCfg;
-    $('modeinfo').textContent = cfg.mode === 'survival' ? 'ÜBERLEBEN · Welle ' + g.wave.n : cfg.mode === 'campaign' ? g.mission.name.split(':')[0] : DIFFICULTY[cfg.difficulty].name + ' · ' + (g.players.length - 1) + ' Gegner';
+    $('modeinfo').textContent = cfg.mode === 'multiplayer' ? 'MULTIPLAYER · ' + (g.players.length - 1) + ' Gegner' : cfg.mode === 'survival' ? 'ÜBERLEBEN · Welle ' + g.wave.n : cfg.mode === 'campaign' ? g.mission.name.split(':')[0] : DIFFICULTY[cfg.difficulty].name + ' · ' + (g.players.length - 1) + ' Gegner';
     this.updateObjectives();
     this.updateRightPanel();
     this.updateBaseInfo();
@@ -1118,6 +1137,11 @@ class UI {
           b.dataset.tip = this.tipFor('u', t) + '<br><span class="dim">Umschalt+Klick: ×5 · Rechtsklick: entfernen</span>';
           b.onclick = e => {
             const res = g.queueUnit(sel0, t, e.shiftKey ? 5 : 1);
+            if (g.remote) {
+              res.then(result => { if (result.ok) this.app.audio.play('ui_ok'); });
+              this.cardSig = '';
+              return;
+            }
             if (!res.ok) this.error(res.reason); else this.app.audio.play('ui_ok');
             this.cardSig = '';
           };

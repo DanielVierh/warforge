@@ -1,9 +1,9 @@
 # Update 11: Multiplayer-Analyse und Umsetzungsplan
 
-Stand: Das Serverfundament, die Raumverwaltung und eine Lobby-Oberfläche sind
-implementiert. Die Multiplayer-Partie und ihre Synchronisierung fehlen noch.
-Der folgende Zielentwurf beschreibt deshalb überwiegend geplante Arbeit,
-nicht einen bereits spielbaren Modus.
+Stand: Serverfundament, Lobby und eine erste autoritative serverseitige
+Simulation mit sichtgefilterter Übertragung und Browser-Spielanbindung
+sind implementiert. Spielbar ist bisher Jeder gegen jeden mit zwei bis vier
+Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
 
 ## Bestehendes Projekt
 
@@ -195,23 +195,29 @@ nicht einen bereits spielbaren Modus.
    Hostwechsel, Bereitschaft, Kapazität und Fehlerzustände serverseitig
    implementieren und mit unabhängigen Socket.IO-Clients testen. Die
    grundlegenden Serverereignisse und die Lobby-Oberfläche sind implementiert.
-   Sie wurden mit Node-Clients und zwei Browsern geprüft; der Spielstart fehlt.
+   Sie wurden mit Node-Clients und zwei Browsern geprüft.
 4. **Raumeinstellungen:** Teams, Karten, sechs Startplätze, Farben,
    Ressourcen, Geschwindigkeit und optionale KI validieren; Startbedingungen
    und responsive Desktop-/Touch-Lobby testen.
 5. **Autoritative Simulation:** Serverseitiges Starten und Ticksteuerung
-   sowie Trennung von lokalem und Remote-Spielmodus. Sicherstellen, dass
-   kein Client die Serverzeit oder den Spielzustand bestimmt.
-6. **Synchronisierung:** Versionierte Snapshots, Deltas, Sequenzen,
-   Wiederanfrage und Render-Interpolation mit mehreren Clients testen.
+   sowie Trennung von lokalem und Remote-Spielmodus. Der Server startet
+   derzeit Partien mit zwei bis vier Spielern als Jeder-gegen-jeden;
+   der Browser zeigt den gefilterten Zustand und sendet Befehle.
+6. **Synchronisierung:** Snapshots, feldbasierte Deltas, Sequenzen und
+   Wiederanfrage sind serverseitig implementiert und mit Socket.IO-Clients
+   geprüft. Das Browser-Ansichtsmodell interpoliert Einheitenpositionen;
+   Protokollversionierung und die Synchronisierung von Effekten fehlen.
 7. **Befehle und Regeln:** Sämtliche vorhandenen Eingabepfade auf den
    Adapter umstellen und die serverseitige Befehlsvalidierung für Bau,
    Wirtschaft, Produktion, Forschung, Kampf, Flugzeuge und Transport testen.
-8. **Teams und Fog of War:** Sicht pro Empfänger, Radar, verbündete Sicht,
-   Friendly Fire und Teamende implementieren; Netzwerk-Payloads auf
-   versteckte Daten prüfen.
-9. **Wiederverbindung:** Slotreservierung, sichere Nachweise,
-   Zeitüberschreitung und vollständige Neusynchronisierung testen.
+8. **Teams und Fog of War:** Sicht pro Empfänger, verbündete Sicht und
+   Teamende sind im Spielkern implementiert; die Lobby bietet aktuell nur
+   Jeder-gegen-jeden. Radar-Kontakte werden ohne Identitäten übertragen;
+   umfassende Prüfungen der Netzwerk-Payloads auf Informationslecks fehlen.
+9. **Wiederverbindung:** Slotreservierung für 60 Sekunden, Token-Rotation
+   und erneuter Snapshot sind serverseitig implementiert und mit
+   Socket.IO-Clients und einem Browser geprüft. Das Neuladen des Tabs wird
+   dabei nicht unterstützt.
 10. **Chat und Ergebnisse:** Lobby-, Raum- und Teamchat, Statistiken,
     Spielende und erneuten Start implementieren und testen.
 11. **Absicherung:** Rechte, manipulierte Nachrichten, Ressourcenlimits,

@@ -6,7 +6,7 @@ class MultiplayerLobby {
     this.screen = ui.$('scr-multiplayer');
     this.screen.innerHTML = `<div class="panel lobby-panel">
       <h2>Multiplayer-Lobby</h2>
-      <p class="lobby-notice">Die Lobby ist verfügbar. Der Multiplayer-Spielstart wird noch entwickelt.</p>
+      <p class="lobby-notice">Jeder gegen jeden · zwei bis vier Spieler</p>
       <p id="lobby-status" role="status" aria-live="polite"></p>
       <div id="lobby-list-view">
         <label for="lobby-player">Spielername</label>
@@ -35,6 +35,7 @@ class MultiplayerLobby {
         <div id="lobby-players"></div>
         <div class="btnrow">
           <button id="lobby-ready" class="btn small lobby-action"></button>
+          <button id="lobby-start" class="btn small lobby-action hidden">Spiel starten</button>
           <button id="lobby-leave" class="btn small sec lobby-action">Raum verlassen</button>
         </div>
       </div>
@@ -51,11 +52,15 @@ class MultiplayerLobby {
     this.active = false;
     this.connecting = false;
     this.generation = 0;
+    this.game = null;
+    this.token = null;
+    this.nextCommandId = 0;
     this.$('lobby-back').onclick = () => this.close();
     this.$('lobby-reconnect').onclick = () => this.connect();
     this.$('lobby-create').onclick = () => this.create();
     this.$('lobby-join').onclick = () => this.join(this.$('lobby-code').value.trim().toUpperCase());
     this.$('lobby-ready').onclick = () => this.toggleReady();
+    this.$('lobby-start').onclick = () => this.request(MULTIPLAYER_EVENTS.START, {});
     this.$('lobby-leave').onclick = () => this.leave();
   }
 
@@ -101,11 +106,12 @@ class MultiplayerLobby {
     this.connecting = true;
     this.room = null;
     this.rooms = [];
-    const socket = window.io({ autoConnect: false, reconnection: false, timeout: 5000 });
+    const socket = window.io({ autoConnect: false, reconnection: true, timeout: 5000 });
     this.socket = socket;
     socket.on('connect', () => {
       if (this.socket !== socket) return;
       this.connecting = false;
+      if (this.game && this.token) { this.resumeGame(); return; }
       this.status('Verbunden');
       this.render();
       this.request(MULTIPLAYER_EVENTS.LIST, {}).then(result => {
@@ -115,12 +121,20 @@ class MultiplayerLobby {
     socket.on('connect_error', () => {
       if (this.socket !== socket) return;
       this.connecting = false;
+      if (this.game) {
+        this.ui.error('Verbindung getrennt. Wiederverbindung wird versucht.');
+        return;
+      }
       this.status('Verbindung zum Server fehlgeschlagen.');
       this.render();
     });
     socket.on('disconnect', () => {
       if (this.socket !== socket) return;
       this.connecting = false;
+      if (this.game) {
+        this.ui.error('Verbindung getrennt. Wiederverbindung wird versucht.');
+        return;
+      }
       this.room = null;
       this.rooms = [];
       this.status('Verbindung getrennt. Bitte erneut verbinden.');
@@ -140,6 +154,12 @@ class MultiplayerLobby {
       this.status('Du wurdest vom Host aus dem Raum entfernt.');
       this.render();
     });
+    socket.on(MULTIPLAYER_EVENTS.GAME_STARTED, data => {
+      if (this.socket === socket) this.beginGame(data);
+    });
+    socket.on(MULTIPLAYER_EVENTS.GAME_STATE, data => {
+      if (this.socket === socket) this.receiveDelta(data);
+    });
     this.status('Verbindung wird hergestellt …');
     this.render();
     socket.connect();
@@ -156,6 +176,107 @@ class MultiplayerLobby {
     this.rooms = [];
     this.busy = false;
     this.ui.show('main');
+  }
+
+  exitGame() {
+    this.active = false;
+    this.game = null;
+    this.token = null;
+    this.state = null;
+    this.generation++;
+    const socket = this.socket;
+    this.socket = null;
+    if (!socket) return;
+    if (!socket.connected) { socket.disconnect(); return; }
+    socket.timeout(3000).emit(MULTIPLAYER_EVENTS.LEAVE, {}, (error, result) => {
+      if (error || !result || !result.ok) console.error('Partie konnte nicht ordnungsgemäß verlassen werden:', error || result);
+      socket.disconnect();
+    });
+  }
+
+  beginGame(data) {
+    this.token = data.token;
+    this.sequence = data.sequence;
+    this.state = data.state;
+    this.nextCommandId = 0;
+    this.game = new RemoteGame(this.state, command => this.sendCommand(command));
+    this.ui.app.lastCfg = { mode: 'multiplayer', difficulty: 'medium' };
+    this.ui.app.attach(this.game);
+    this.ui.addMessage('Multiplayer-Partie gestartet.', 'info');
+  }
+
+  applyState(state, mapChanged) {
+    if (!this.game || this.ui.app.game !== this.game) return;
+    const wasAlive = this.game.players[0].alive;
+    this.game.applySnapshot(state);
+    if (wasAlive && !this.game.players[0].alive && !state.over) this.ui.error('Du wurdest besiegt. Die Partie läuft weiter.');
+    if (mapChanged) {
+      this.ui.app.renderer.chunks.clear();
+      this.ui.app.renderer.buildMiniBase();
+    }
+    if (state.over && !this.ui.app.ended) {
+      const own = state.players.find(p => p.id === state.playerId);
+      const winner = state.result && state.result.winningTeam;
+      this.ui.app.onEnd(winner == null ? 'draw' : winner === own.team ? 'victory' : 'defeat');
+    }
+  }
+
+  receiveDelta(data) {
+    if (!this.game || this.resyncing || data.sequence <= this.sequence) return;
+    if (data.baseSequence !== this.sequence) { this.resync(); return; }
+    this.sequence = data.sequence;
+    Object.assign(this.state, data.changes);
+    this.applyState(this.state, !!data.changes.map);
+  }
+
+  async resync() {
+    if (!this.socket || !this.socket.connected || this.resyncing) return;
+    this.resyncing = true;
+    let result;
+    try {
+      result = await this.socket.timeout(5000).emitWithAck(MULTIPLAYER_EVENTS.RESYNC, {});
+    } catch (error) {
+      this.ui.error('Synchronisierung fehlgeschlagen: keine Serverantwort.');
+      return;
+    } finally { this.resyncing = false; }
+    if (!result || typeof result.ok !== 'boolean') { this.ui.error('Ungültige Serverantwort bei der Synchronisierung.'); return; }
+    if (!result.ok) { this.ui.error(result.error); return; }
+    this.state = result.state;
+    this.sequence = result.sequence;
+    this.applyState(this.state, true);
+  }
+
+  async resumeGame() {
+    const socket = this.socket;
+    let result;
+    try {
+      result = await socket.timeout(5000).emitWithAck(MULTIPLAYER_EVENTS.RECONNECT, { token: this.token });
+    } catch (error) {
+      if (this.socket === socket) this.ui.error('Wiederverbindung fehlgeschlagen: keine Serverantwort.');
+      return;
+    }
+    if (this.socket !== socket || !this.game) return;
+    if (!result || typeof result.ok !== 'boolean') { this.ui.error('Ungültige Serverantwort bei der Wiederverbindung.'); return; }
+    if (!result.ok) { this.ui.error(result.error); return; }
+    this.token = result.token;
+    this.state = result.state;
+    this.sequence = result.sequence;
+    this.applyState(this.state, true);
+    this.ui.addMessage('Verbindung wiederhergestellt.', 'good');
+  }
+
+  async sendCommand(command) {
+    if (!this.socket || !this.socket.connected) return { ok: false, reason: 'Keine Verbindung zum Server.' };
+    let result;
+    try {
+      result = await this.socket.timeout(5000).emitWithAck(MULTIPLAYER_EVENTS.GAME_COMMAND, { id: this.nextCommandId++, command });
+    } catch (error) {
+      return { ok: false, reason: 'Keine Serverantwort; der Befehl wurde möglicherweise ausgeführt.' };
+    }
+    if (!result || typeof result.ok !== 'boolean' || (!result.ok && typeof result.error !== 'string')) {
+      return { ok: false, reason: 'Ungültige Antwort vom Server.' };
+    }
+    return result.ok ? result : { ok: false, reason: result.error };
   }
 
   status(text) { this.$('lobby-status').textContent = text; }
@@ -268,5 +389,8 @@ class MultiplayerLobby {
     }
     const own = this.room.players.find(p => p.id === this.socket.id);
     this.$('lobby-ready').textContent = own && own.ready ? 'Nicht bereit' : 'Bereit';
+    const start = this.$('lobby-start');
+    start.classList.toggle('hidden', this.socket.id !== this.room.host);
+    start.disabled = !connected || this.busy || this.room.players.length < 2 || this.room.players.some(p => !p.ready);
   }
 }

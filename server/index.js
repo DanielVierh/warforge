@@ -55,7 +55,7 @@ function createServer() {
       callback(null, (origin.protocol === 'http:' || origin.protocol === 'https:') && origin.host === req.headers.host);
     }
   });
-  installLobby(io);
+  const lobby = installLobby(io);
   return {
     server,
     io,
@@ -69,6 +69,7 @@ function createServer() {
       });
     },
     close() {
+      lobby.close();
       return new Promise((resolve, reject) => io.close(err => err ? reject(err) : resolve()));
     }
   };

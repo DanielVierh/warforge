@@ -1450,6 +1450,10 @@ class Renderer {
       c.beginPath(); c.moveTo(nx + 4, ny); c.lineTo(nx, ny + 4); c.stroke();
     }
     c.drawImage(this.fogCanvas, 0, 0, S, S);
+    if (g.remote) {
+      c.fillStyle = '#ff5a5a';
+      for (const contact of g.radarContacts) c.fillRect(contact.x * sx - 1.5, contact.y * sx - 1.5, 3, 3);
+    }
     // Kamerarechteck (nur der sichtbare Spielbereich zwischen den Panels)
     const cam = this.cam, v = this.view;
     c.strokeStyle = '#fff'; c.lineWidth = 1;

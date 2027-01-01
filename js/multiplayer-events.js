@@ -9,7 +9,13 @@ const MULTIPLAYER_EVENTS = Object.freeze({
   UPDATED: 'lobby:updated',
   ROOM_UPDATED: 'room:updated',
   KICK: 'room:kickPlayer',
-  KICKED: 'room:kicked'
+  KICKED: 'room:kicked',
+  START: 'lobby:start',
+  GAME_STARTED: 'game:start',
+  GAME_STATE: 'game:stateDelta',
+  GAME_COMMAND: 'game:command',
+  RESYNC: 'game:resync',
+  RECONNECT: 'reconnect:request'
 });
 
 if (typeof module !== 'undefined') module.exports = MULTIPLAYER_EVENTS;

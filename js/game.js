@@ -200,7 +200,11 @@ class Game {
 
   visibleTo(owner, e) {
     if (owner !== 0 || e.owner === 0) return true;
-    const vis = this.vis, W = this.W;
+    return this.visibleIn(this.vis, e);
+  }
+
+  visibleIn(vis, e) {
+    const W = this.W;
     if (e.kind === 'unit') return vis[Math.floor(e.y / TS) * W + Math.floor(e.x / TS)] === 2;
     return vis[Math.floor(e.y / TS) * W + Math.floor(e.x / TS)] === 2 ||
       vis[e.ty * W + e.tx] === 2 || vis[(e.ty + e.h - 1) * W + e.tx + e.w - 1] === 2 ||
@@ -1019,7 +1023,7 @@ class Game {
       if (e.doom >= 0) return;
       const d = this.distTo(u, e);
       if (d > range) return;
-      if (u.owner === 0 || art) { if (!this.visibleTo(u.owner, e)) return; }
+      if (u.owner === 0 || art || this.multiplayer) { if (!this.visibleTo(u.owner, e)) return; }
       const mult = dm[e.kind === 'building' ? 'bld' : e.cls];
       let s = d / Math.max(0.15, mult);
       if (e.kind === 'building') { s *= e.def.turret ? 1.4 : 3; if (!e.built) s *= 1.4; }
@@ -1149,7 +1153,15 @@ class Game {
 
   /* ---------- Nebel des Krieges ---------- */
   updateFog(force) {
-    const vis = this.vis, W = this.W, H = this.H;
+    this.computeFog(this.vis, [0]);
+    for (const b of this.buildings) {
+      if (b.owner !== 0 && !b.seen && !b.dead && this.visibleTo(0, b)) b.seen = true;
+    }
+    this.fogDirty = true;
+  }
+
+  computeFog(vis, owners) {
+    const W = this.W, H = this.H, ownerSet = new Set(owners);
     for (let i = 0; i < vis.length; i++) if (vis[i] === 2) vis[i] = 1;
     const stamp = (x, y, r) => {
       const tx = Math.floor(x / TS), ty = Math.floor(y / TS), rr = Math.ceil(r);
@@ -1160,19 +1172,14 @@ class Game {
         }
       }
     };
-    const p0 = this.players[0];
-    for (const u of this.units) if (u.owner === 0 && !u.dead && !u.inside) stamp(u.x, u.y, u.def.sight);
+    for (const u of this.units) if (ownerSet.has(u.owner) && !u.dead && !u.inside) stamp(u.x, u.y, u.def.sight);
     for (const b of this.buildings) {
-      if (b.owner !== 0 || b.dead) continue;
+      if (!ownerSet.has(b.owner) || b.dead) continue;
       let s = b.def.sight;
-      if ((b.type === 'radar' || b.type === 'comms') && (!b.built || p0.eff < 0.7)) s = 5;
+      if ((b.type === 'radar' || b.type === 'comms') && (!b.built || this.players[b.owner].eff < 0.7)) s = 5;
       if (!b.built) s = Math.min(s, 4);
       stamp(b.x, b.y, s + b.w / 2);
     }
-    for (const b of this.buildings) {
-      if (b.owner !== 0 && !b.seen && !b.dead && this.visibleTo(0, b)) b.seen = true;
-    }
-    this.fogDirty = true;
   }
 
   /* ---------- Einheitenlogik ---------- */
@@ -1231,7 +1238,7 @@ class Game {
         break;
       }
       case 'attackmove': {
-        if (u.target && (u.target.dead || u.target.inside || !this.canTarget(u, u.target) || (u.owner === 0 && !this.visibleTo(0, u.target)))) u.target = null;
+        if (u.target && (u.target.dead || u.target.inside || !this.canTarget(u, u.target) || ((u.owner === 0 || this.multiplayer) && !this.visibleTo(u.owner, u.target)))) u.target = null;
         const w = weaponOf(def);
         if (!u.target && u.thinkT <= 0) { u.thinkT = 0.25 + Math.random() * 0.1; u.target = this.findTarget(u, w.range * TS + 1.5 * TS); }
         if (u.target) { u.hadTarget = true; this.combat(u, dt, u.target); }
@@ -1246,7 +1253,7 @@ class Game {
       }
       case 'attack': {
         const t = u.target;
-        if (!t || t.dead || t.inside || !this.canTarget(u, t) || (u.owner === 0 && !this.visibleTo(0, t))) {
+        if (!t || t.dead || t.inside || !this.canTarget(u, t) || ((u.owner === 0 || this.multiplayer) && !this.visibleTo(u.owner, t))) {
           u.target = null;
           if (u.amGoal) { u.order = 'attackmove'; u.path = null; }
           else if (u.auto && u.home && dist(u.x, u.y, u.home.x, u.home.y) > 2 * TS) { u.order = 'move'; u.goal = u.home; u.pgoal = u.home; u.path = null; this.requestPath(u); u.auto = false; }

@@ -308,9 +308,20 @@ Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
   unabhängigen Socket.IO-Clients getestet. Die Lobby-Oberfläche unterstützt
   diese Funktionen und das Entfernen durch den Host. Die Obergrenze beträgt
   vorläufig vier Spieler; ein Spielstart existiert nicht.
-- Phasen 4–12 sind offen. Insbesondere sind weder autoritative
-  Mehrspielerpartien noch Synchronisierung oder Wiederverbindung umgesetzt.
-- `npm test`: 52 Tests bestanden, davon drei Tests für Server und Raumverwaltung.
+- Serverseitiger Partiestart für zwei bis vier bereite Spieler,
+  autoritative Simulation, ausgewählte Befehle, sichtgefilterte Snapshots
+  und Delta-Updates sind implementiert. Die Wiederverbindung zu einer
+  laufenden Partie ist serverseitig innerhalb von 60 Sekunden möglich.
+- Erste Browser-Spielsteuerung für zwei bis vier Spieler im Modus Jeder gegen
+  jeden ist angebunden; Bewegungen werden interpoliert, Radar-Kontakte ohne
+  feindliche Identitäten übertragen und Verbindungsabbrüche behandelt.
+- Teams, Kartenwahl, sechs Startplätze, Chat sowie die Synchronisierung von
+  Geschossen und Effekten fehlen. Die Umsetzung ist noch nicht vollständig
+  und nicht für ungeprüften öffentlichen Produktivbetrieb vorgesehen.
+- `npm test`: 60 Tests bestanden, darunter elf Tests für Multiplayer.
 - Browserprüfung mit zwei Seiten: Raum erstellen, beitreten, Bereitschaft,
   Entfernen, Verbindungsabbruch und erneute Verbindung. Mobile Breite und
   Eingaben mit HTML-Sonderzeichen wurden ebenfalls geprüft.
+- Zwei Browserseiten: Partiestart, Bewegung beider Spieler, Bau, Produktion,
+  Wiederverbindung und Sieg nach Verlassen. Eine simulierte Touchauswahl und
+  Bewegung wurde geprüft; echte Geräte wurden nicht getestet.

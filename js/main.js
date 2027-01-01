@@ -87,12 +87,14 @@ class App {
     g.hooks.banner = (t, s) => ui.banner(t, s);
     g.hooks.ping = (x, y) => ui.ping(x, y);
     g.hooks.end = r => this.onEnd(r);
+    if (g.remote) g.reportError = reason => ui.error(reason);
     ui.resetForGame();
     this.touch.reset();
     document.getElementById('hud').classList.remove('hidden');
     ui.show(null);
     this.resizeViewport();
     this.running = true; this.paused = false; this.speed = 1; this.acc = 0; this.ended = false;
+    this.ui.$('btn-speed').disabled = !!g.remote;
     this.renderer.cam.zoom = 1.15;
     const hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq');
     if (hq) this.renderer.centerOn(hq.x, hq.y + 40);
@@ -121,11 +123,17 @@ class App {
   togglePause(force) {
     if (!this.game || this.game.over) return;
     this.paused = force != null ? force : !this.paused;
+    if (this.game.remote) {
+      if (this.paused) { this.ui.setMobileMenu(false); this.ui.cancelModes(); this.ui.overlay('mp-menu'); }
+      else this.ui.hideOverlay('mp-menu');
+      return;
+    }
     if (this.paused) { this.ui.setMobileMenu(false); this.ui.cancelModes(); this.ui.overlay('pause'); }
     else for (const s of ['pause', 'help', 'settings', 'saves']) this.ui.hideOverlay(s);
   }
 
   quitToMenu() {
+    if (this.game && this.game.remote && this.ui.multiplayer) this.ui.multiplayer.exitGame();
     this.running = false; this.game = null; this.paused = false;
     document.getElementById('hud').classList.add('hidden');
     this.audio.intensity = 0;
@@ -154,7 +162,8 @@ class App {
     const g = this.game;
     if (!g) return;
     if (this.running && !this.paused) this.sampleQuality(dt);
-    if (this.running && !this.paused) {
+    if (g.remote) g.animate(dt);
+    else if (this.running && !this.paused) {
       this.acc += dt * this.speed;
       let n = 0;
       while (this.acc >= STEP && n < 8) { g.update(STEP); this.acc -= STEP; n++; }

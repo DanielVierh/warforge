@@ -10,4 +10,4 @@ for (const name of ['util', 'data', 'map', 'game', 'ai']) {
   vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
 }
 
-module.exports = vm.runInContext('({ Game, BUILDINGS, UNITS, TECHS })', context);
+module.exports = vm.runInContext('({ Game, BUILDINGS, UNITS, TECHS, PROD_LISTS, TS })', context);

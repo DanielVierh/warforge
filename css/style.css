@@ -120,7 +120,7 @@ button { font-family: inherit; color: var(--txt); cursor: pointer; }
 #screens { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
 .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: auto; }
 .screen.show { display: flex; }
-#scr-pause, #scr-tech { z-index: 1; }
+#scr-pause, #scr-tech, #scr-mp-menu { z-index: 1; }
 #scr-settings, #scr-help, #scr-saves { z-index: 2; }
 #scr-result { z-index: 3; }
 .screen.bg { background: radial-gradient(ellipse at center, rgba(20,30,16,.88), rgba(4,7,3,.97)); }

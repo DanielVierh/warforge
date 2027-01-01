@@ -1438,3 +1438,839 @@ Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
 - Wenn Metall oder Öl vorkommen erschöpft, ist dies deutlich sichtbar.
 - Kommunikationszentrum kann erst gebaut werden, wenn die Radarstation gebaut wurde.
 - Benötigte Ressourcen bei allen Items im Baumenü immer sichtbar.
+
+
+## Update 11
+
+# WARFORGE – Erweiterung zum Multiplayer-Echtzeitstrategiespiel mit Socket.IO
+
+## 1. Projektziel
+
+Erweitere das bestehende Echtzeitstrategiespiel WARFORGE um einen vollständigen Online-Multiplayer-Modus.
+
+Spieler sollen über das Internet gemeinsam in Echtzeit gegeneinander oder miteinander spielen können.
+
+Implementiere ein vollständiges Multiplayer-System mit:
+
+- Online-Lobby
+- Spielräumen (Rooms)
+- Spielerregistrierung innerhalb einer Spielsitzung
+- Raum erstellen und beitreten
+- Privaten und öffentlichen Spielen
+- Einladungssystem über Raumcodes
+- Spielerübersicht in der Lobby
+- Teamzuweisung
+- Karten- und Spieleinstellungen
+- Bereit-Status
+- Spielstart durch den Host
+- Echtzeit-Synchronisierung über Socket.IO
+- Verbindungsüberwachung
+- Wiederverbindung nach Verbindungsabbruch
+- Multiplayer-Spielablauf
+- Sieg- und Niederlagenverwaltung
+- Spielende und Rückkehr zur Lobby
+
+Das bestehende WARFORGE-Spiel muss vollständig erhalten bleiben.
+
+Die Multiplayer-Version soll dieselben Einheiten, Gebäude, Ressourcen, Produktionssysteme, Luftfahrzeuge, Kampfmechaniken und Karten verwenden wie der bisherige Singleplayer.
+
+**Technische Vorgaben:**
+- Ausschließlich JavaScript.
+- Kein TypeScript.
+- Bestehende Canvas-Rendering-Engine weiterverwenden.
+- Socket.IO für die Netzwerkkommunikation verwenden.
+- Node.js als Multiplayer-Server.
+- Bestehende Spielmechaniken möglichst wiederverwenden.
+- Singleplayer muss weiterhin funktionieren.
+
+---
+
+## 2. Zuerst das bestehende Projekt analysieren
+
+Bevor du mit der Implementierung beginnst:
+
+1. Analysiere die gesamte bestehende WARFORGE-Codebasis.
+2. Prüfe die vorhandene JavaScript-Architektur.
+3. Identifiziere die zentrale Spielsimulation.
+4. Analysiere die Einheitenverwaltung.
+5. Analysiere Gebäude- und Produktionssysteme.
+6. Prüfe Ressourcenverwaltung und Kampfmechaniken.
+7. Analysiere die bestehende KI.
+8. Prüfe das Speichersystem.
+9. Analysiere das Canvas-Rendering.
+10. Ermittle, welche Spielsysteme für einen Multiplayerbetrieb angepasst werden müssen.
+
+Erstelle einen technischen Umsetzungsplan.
+
+Überschreibe keine funktionierenden Systeme unnötig.
+
+Der Multiplayer soll modular in das vorhandene Spiel integriert werden.
+
+---
+
+## 3. Technische Architektur
+
+Implementiere eine Client-Server-Architektur.
+
+### Client
+
+Der Client ist für folgende Aufgaben zuständig:
+
+- Canvas-Rendering
+- Benutzeroberfläche
+- Spielereingaben
+- Einheiten auswählen
+- Bewegungsbefehle
+- Angriffsbefehle
+- Gebäudeplatzierung anfordern
+- Produktionsbefehle
+- Lobby-Oberfläche
+- Netzwerkkommunikation
+- Darstellung des synchronisierten Spielzustands
+
+### Server
+
+Der Server ist für folgende Aufgaben zuständig:
+
+- Verwaltung aller Spielräume
+- Verwaltung der Spieler
+- Autoritative Spielsimulation
+- Ressourcenberechnung
+- Einheitenbewegungen
+- Kämpfe und Schadensberechnung
+- Gebäudeplatzierung
+- Produktion
+- Spielregeln
+- Sieg- und Niederlagenbedingungen
+- Synchronisierung aller Spieler
+- Validierung sämtlicher Spielerbefehle
+
+**Wichtig: Der Server ist die einzige autoritative Instanz für den Spielzustand.**
+
+Der Client darf nicht selbst entscheiden, ob ein Angriff erfolgreich ist, ob Ressourcen ausreichen oder ob eine Einheit produziert werden kann.
+
+Der Client sendet lediglich Befehle. Der Server validiert und verarbeitet sie.
+
+### Empfohlene Projektstruktur
+
+Passe die Struktur an das vorhandene Projekt an.
+
+
+## 4. Socket.IO einrichten
+
+Installiere Socket.IO für Client und Server.
+
+```bash
+npm install socket.io socket.io-client
+```
+
+Der Server soll mit Node.js betrieben werden.
+
+Verwende Socket.IO für die bidirektionale Kommunikation zwischen Spielern und Server.
+
+Implementiere eine zentrale Ereignisverwaltung.
+
+Verwende beispielsweise folgende Events:
+
+### Verbindung
+
+```text
+connection
+disconnect
+player:connected
+player:disconnected
+player:reconnected
+```
+
+### Lobby
+
+```text
+lobby:get
+lobby:updated
+lobby:create
+lobby:join
+lobby:leave
+lobby:ready
+lobby:unready
+lobby:start
+lobby:error
+```
+
+### Spielräume
+
+```text
+room:created
+room:joined
+room:left
+room:updated
+room:playerJoined
+room:playerLeft
+room:settingsChanged
+room:teamChanged
+room:kickPlayer
+```
+
+### Spielsteuerung
+
+```text
+game:start
+game:state
+game:stateDelta
+game:command
+game:commandAccepted
+game:commandRejected
+game:playerDefeated
+game:finished
+game:ended
+```
+
+### Wiederverbindung
+
+```text
+reconnect:request
+reconnect:success
+reconnect:failed
+```
+
+Die Eventnamen müssen zentral definiert werden.
+
+Vermeide unterschiedliche Eventnamen für dieselbe Funktion.
+
+Validiere alle empfangenen Nachrichten serverseitig.
+
+---
+
+## 5. Multiplayer-Lobby
+
+Entwickle eine vollständige Lobby-Oberfläche für WARFORGE.
+
+Die Lobby soll optisch zum bestehenden Militärstrategie-Design passen.
+
+### Hauptmenü erweitern
+
+Füge folgende Optionen hinzu:
+
+- Einzelspieler
+- Multiplayer
+- Spiel laden
+- Einstellungen
+- Zurück
+
+Beim Klick auf Multiplayer wird die Online-Lobby geöffnet.
+
+### Lobby-Hauptansicht
+
+Zeige:
+
+- Liste öffentlicher Spielräume
+- Raumname
+- Anzahl der Spieler
+- Maximale Spieleranzahl
+- Spielmodus
+- Karte
+- Spielstatus
+- Spielbeitritt
+
+Beispiel:
+
+```text
+WARFORGE MULTIPLAYER
+
+Öffentliche Spiele
+
+Raum             Spieler       Karte       Status
+-------------------------------------------------
+Desert War       2/4           Desert      Offen
+Battlefield      3/4           Forest      Offen
+Tank Wars        4/4           Desert      Voll
+
+[Spiel erstellen]
+[Raum beitreten]
+[Privatem Spiel beitreten]
+[Zurück]
+```
+
+Die Raumliste muss automatisch aktualisiert werden.
+
+Nicht mehr verfügbare Räume dürfen nicht angezeigt oder müssen als geschlossen gekennzeichnet werden.
+
+---
+
+## 6. Spielräume erstellen
+
+Spieler müssen eigene Räume erstellen können.
+
+Beim Erstellen eines Raums können folgende Einstellungen vorgenommen werden:
+
+- Raumname
+- Öffentlich oder privat
+- Maximale Spielerzahl
+- Karte
+- Spielmodus
+- Startressourcen
+- Spielgeschwindigkeit
+- Teams
+- KI-Gegner aktivieren, sofern unterstützt
+- Spielpasswort für private Räume, falls gewünscht
+
+Die maximale Spielerzahl muss konfigurierbar sein.
+
+Unterstütze zunächst mindestens:
+
+- 1 gegen 1
+- 2 gegen 2
+- 3 gegen 3
+- Jeder gegen jeden
+
+Die tatsächliche Maximalzahl muss anhand der Performance und Architektur konfigurierbar bleiben.
+
+### Raumcodes
+
+Jeder Raum bekommt einen eindeutigen Beitrittscode.
+
+Beispiel:
+
+```text
+WARFORGE ROOM: WF-82K9P
+```
+
+Spieler können über diesen Code einem privaten Raum beitreten.
+
+Raumcodes müssen serverseitig eindeutig und ausreichend schwer zu erraten sein.
+
+---
+
+## 7. Raumansicht und Spielerübersicht
+
+Nach dem Beitritt wird der Spieler in die Raumansicht weitergeleitet.
+
+Zeige alle Teilnehmer.
+
+Beispiel:
+
+```text
+WARFORGE – GAME ROOM
+
+Spieler                 Team       Status
+------------------------------------------
+Player 1                Blau       Bereit
+Player 2                Rot        Bereit
+Player 3                Blau       Nicht bereit
+Player 4                Rot        Bereit
+
+Karte: Desert Battlefield
+Modus: Team Deathmatch
+Startressourcen: Standard
+
+[Team wechseln]
+[Bereit]
+[Spiel verlassen]
+
+Host: [Spiel starten]
+```
+
+Funktionen:
+
+- Spielernamen anzeigen.
+- Teams anzeigen.
+- Bereit-Status anzeigen.
+- Spieleranzahl anzeigen.
+- Host eindeutig kennzeichnen.
+- Teamwechsel ermöglichen.
+- Host kann Spieler entfernen.
+- Spieler können den Raum verlassen.
+
+Der Host darf das Spiel erst starten, wenn alle erforderlichen Teilnehmer bereit sind.
+
+Ein Raum darf nicht gestartet werden, wenn die Mindestspielerzahl nicht erreicht ist.
+
+Bei einem Host-Verbindungsabbruch soll ein neuer Host bestimmt werden, sofern das Spiel noch nicht gestartet wurde.
+
+---
+
+## 8. Teams und Fraktionen
+
+Implementiere eine Multiplayer-Teamverwaltung.
+
+Spieler müssen Teams zugewiesen werden können.
+
+Jedes Team erhält:
+
+- Eigene Farbe
+- Eigene Einheiten
+- Eigene Gebäude
+- Eigene Ressourcen
+- Eigenes Sichtfeld
+
+Spieler eines Teams dürfen sich nicht gegenseitig angreifen, sofern der Spielmodus Friendly Fire nicht ausdrücklich erlaubt.
+
+Verbündete Einheiten müssen eindeutig erkennbar sein.
+
+Gegnerische Einheiten müssen entsprechend ihrer Teamfarbe dargestellt werden.
+
+Die Teamzuweisung muss serverseitig validiert werden.
+
+---
+
+## 9. Serverseitige Echtzeit-Spielsimulation
+
+Dies ist der wichtigste Teil der Multiplayer-Implementierung.
+
+Die eigentliche Spielsimulation muss auf dem Server stattfinden.
+
+Der Server verwaltet:
+
+- Einheitenpositionen
+- Einheitenbewegungen
+- Lebenspunkte
+- Angriffe
+- Projektilschäden
+- Ressourcen
+- Gebäude
+- Produktion
+- Forschung
+- Treibstoff
+- Reparatur
+- Sichtbarkeit
+- Spielzeit
+- Siegbedingungen
+
+### Game Loop
+
+Implementiere einen zentralen Game Loop.
+
+Empfehlung:
+
+- Simulationsrate: 20 Updates pro Sekunde.
+- Rendering auf den Clients unabhängig davon.
+- Netzwerkübertragung möglichst effizient.
+- Serverseitige Zeitsteuerung.
+
+Der Server muss unabhängig von der Bildwiederholrate des Clients funktionieren.
+
+### Netzwerk-Synchronisierung
+
+Übertrage nicht unnötig den kompletten Spielzustand bei jedem Update.
+
+Implementiere:
+
+- Initialen vollständigen Spielzustand beim Beitritt.
+- Regelmäßige Zustandsaktualisierungen.
+- Delta-Synchronisierung für veränderte Objekte.
+- Serverseitige Spielzeit.
+- Sequenznummern für Zustandsupdates.
+- Interpolation für flüssige Bewegungen.
+
+Die Clients sollen Einheitenbewegungen zwischen Serverupdates flüssig darstellen.
+
+Verwende für Rendering und Netzwerkzustand getrennte Datenstrukturen.
+
+### Bandbreite
+
+Optimiere die übertragenen Daten:
+
+- Keine unnötigen Asset-Daten übertragen.
+- Nur notwendige Zustandsdaten übertragen.
+- Wiederholte Daten vermeiden.
+- Zustandsupdates sinnvoll bündeln.
+- Unnötige Nachrichten begrenzen.
+
+Alle Spieler sollen jederzeit denselben autoritativen Spielzustand erhalten.
+
+---
+
+## 10. Spielerbefehle
+
+Spieler müssen sämtliche normalen RTS-Befehle auch im Multiplayer ausführen können.
+
+Dazu gehören:
+
+### Einheiten
+
+- Einheit auswählen.
+- Einheiten gruppieren.
+- Bewegen.
+- Angreifen.
+- Patrouillieren.
+- Rückzug.
+- Spezialfähigkeiten.
+
+### Gebäude
+
+- Gebäude platzieren.
+- Gebäude bauen.
+- Gebäude reparieren.
+- Gebäude auswählen.
+- Gebäude verwalten.
+
+### Produktion
+
+- Einheiten produzieren.
+- Produktionswarteschlange verwalten.
+- Produktion abbrechen.
+- Forschung starten.
+
+### Luftfahrzeuge
+
+- Luftfahrzeuge bewegen.
+- Luftangriffe ausführen.
+- Zum Flugplatz zurückkehren.
+- Transportbefehle erteilen.
+- Treibstoff verwalten.
+
+Jeder Befehl muss serverseitig überprüft werden.
+
+Der Server prüft insbesondere:
+
+- Gehört das Objekt dem Spieler?
+- Ist die Einheit noch vorhanden?
+- Ist der Befehl für diesen Einheitentyp zulässig?
+- Ist die Zielposition gültig?
+- Reichen die Ressourcen?
+- Sind Produktionsvoraussetzungen erfüllt?
+- Ist das Ziel sichtbar und angreifbar?
+- Ist der Spieler noch aktiv?
+
+Ungültige Befehle müssen abgelehnt werden.
+
+Der Server darf niemals ungeprüfte Client-Daten übernehmen.
+
+---
+
+## 11. Sichtfeld und Fog of War
+
+Implementiere eine Multiplayer-kompatible Sichtfeldverwaltung.
+
+Jedes Team hat ein eigenes Sichtfeld.
+
+Spieler dürfen gegnerische Einheiten und Gebäude nur sehen, wenn diese entsprechend den Spielregeln aufgedeckt sind.
+
+Implementiere:
+
+- Sichtbereich einzelner Einheiten.
+- Sichtbereich von Gebäuden.
+- Radaraufklärung.
+- Aufgedeckte Kartenbereiche.
+- Temporäre Sichtinformationen.
+- Verbergen gegnerischer Einheiten außerhalb des Sichtfelds.
+
+Der Server darf keine Informationen über versteckte gegnerische Einheiten an den jeweiligen Client übertragen.
+
+Die Sichtbarkeit muss serverseitig kontrolliert werden.
+
+Verbündete Spieler teilen ihr Sichtfeld, sofern der Spielmodus dies vorsieht.
+
+---
+
+## 12. Verbindung und Wiederverbindung
+
+Implementiere ein zuverlässiges Verbindungsmanagement.
+
+Bei Verbindungsverlust:
+
+- Spieler nicht sofort aus dem Spiel entfernen.
+- Verbindungsstatus als getrennt markieren.
+- Zeitfenster für Wiederverbindung einräumen.
+- Spielzustand auf dem Server erhalten.
+- Spieler über einen sicheren Wiederverbindungsmechanismus zurückführen.
+
+Bei erfolgreicher Wiederverbindung:
+
+- Spieleridentität validieren.
+- Zugehörigen Raum ermitteln.
+- Aktuellen Spielzustand übertragen.
+- Einheiten und Gebäude wiederherstellen.
+- Spiel ohne Neustart fortsetzen.
+
+Der Spieler soll nach einer Wiederverbindung an seiner bisherigen Position weiterspielen können.
+
+Implementiere eine sinnvolle Zeitüberschreitung für endgültige Verbindungsabbrüche.
+
+---
+
+## 13. Host und Spielstart
+
+Der Host kontrolliert die Raumeinstellungen.
+
+Der Host kann:
+
+- Spiel starten.
+- Karte auswählen.
+- Spielmodus auswählen.
+- Spieler entfernen.
+- Teams konfigurieren.
+- Spielparameter ändern.
+
+Beim Spielstart:
+
+1. Server prüft alle Teilnehmer.
+2. Server prüft den Bereit-Status.
+3. Server erstellt den autoritativen Spielzustand.
+4. Teams werden festgelegt.
+5. Startpositionen werden vergeben.
+6. Ressourcen werden initialisiert.
+7. Gebäude und Einheiten werden erstellt.
+8. Alle Clients erhalten den Startzustand.
+9. Der Server startet die Simulation.
+
+Der Spielstart muss für alle Teilnehmer synchron erfolgen.
+
+Nach Spielbeginn darf kein Spieler einfach zusätzliche Einheiten oder Ressourcen erzeugen.
+
+---
+
+## 14. Sieg- und Niederlagenbedingungen
+
+Übernimm die vorhandenen Sieg- und Niederlagenregeln.
+
+Insbesondere:
+
+- Zerstörung der gegnerischen Kommandozentrale.
+- Zerstörung der eigenen Kommandozentrale.
+- Team-Niederlage.
+- Spieler-Niederlage.
+- Jeder-gegen-jeden-Modus.
+
+Bei der Zerstörung einer Kommandozentrale muss der Server den entsprechenden Zustand erkennen.
+
+Bei Teamspielen muss geprüft werden, ob noch aktive Teammitglieder vorhanden sind.
+
+Alle Spieler müssen das Ergebnis erhalten.
+
+Zeige am Spielende:
+
+- Sieger
+- Verlierer
+- Teamresultate
+- Spielzeit
+- Zerstörte Einheiten
+- Zerstörte Gebäude
+- Produzierte Einheiten
+- Weitere verfügbare Statistiken
+
+Anschließend kann der Host eine neue Partie starten oder alle Spieler kehren in die Lobby zurück.
+
+---
+
+## 15. Chat-System
+
+Implementiere einen Multiplayer-Chat.
+
+Funktionen:
+
+- Lobby-Chat.
+- Raum-Chat.
+- Team-Chat während des Spiels.
+- Nachricht des Spielers anzeigen.
+- Zeitstempel.
+- Spielername.
+- Teamfarbe.
+
+Der Chat muss serverseitig verarbeitet werden.
+
+Implementiere:
+
+- Nachrichtenlängenbegrenzung.
+- Rate-Limiting.
+- Eingabevalidierung.
+- Schutz vor HTML- und Script-Injection.
+- Serverseitige Filterung ungültiger Nachrichten.
+
+---
+
+## 16. Sicherheit und Anti-Cheat
+
+Der Multiplayer-Server muss die Kontrolle über alle spielrelevanten Daten behalten.
+
+Verhindere insbesondere:
+
+- Manipulation von Ressourcen.
+- Manipulation von Lebenspunkten.
+- Erzeugen kostenloser Einheiten.
+- Manipulation von Gebäudepositionen.
+- Unzulässige Angriffe.
+- Manipulation der Spielzeit.
+- Fremde Einheiten kontrollieren.
+- Zugriff auf fremde Räume.
+- Manipulation von Spieleridentitäten.
+
+Implementiere:
+
+- Serverseitige Befehlsvalidierung.
+- Begrenzung der Nachrichtenrate.
+- Prüfung der Spielerberechtigung.
+- Validierung sämtlicher Daten.
+- Schutz gegen ungültige Raumbeitritte.
+- Sichere Raumcodes.
+- Sichere Wiederverbindungstokens.
+- Fehlerbehandlung bei manipulierten Nachrichten.
+
+Verwende keine Client-Daten als vertrauenswürdige Quelle für Spielregeln.
+
+---
+
+## 17. Mobile und Desktop-Multiplayer
+
+WARFORGE muss sowohl auf Desktop als auch auf Smartphones und Tablets im Multiplayer funktionieren.
+
+Die Multiplayer-Architektur muss unabhängig von der Eingabemethode sein.
+
+Unterstütze:
+
+- Maus und Tastatur.
+- Touchsteuerung.
+- Responsive Lobby.
+- Responsive Spieloberfläche.
+- Mobile Chatansicht.
+- Mobile Spielerübersicht.
+
+Die bestehende mobile Steuerung muss auch im Multiplayer funktionieren.
+
+---
+
+## 18. Tests
+
+Erstelle automatisierte Tests für:
+
+### Lobby
+- Raum erstellen.
+- Raum beitreten.
+- Raum verlassen.
+- Raumcode validieren.
+- Bereit-Status.
+- Teamzuweisung.
+- Hostwechsel.
+- Volle Räume.
+
+### Netzwerk
+- Clientverbindung.
+- Verbindungsabbruch.
+- Wiederverbindung.
+- Ungültige Nachrichten.
+- Nachrichtenbegrenzung.
+- Synchronisierung mehrerer Clients.
+
+### Spielsimulation
+- Ressourcen synchronisieren.
+- Einheitenbewegungen.
+- Angriffe.
+- Gebäudebau.
+- Produktion.
+- Siegbedingungen.
+- Teamverwaltung.
+- Fog of War.
+
+### Sicherheit
+- Fremde Einheiten kontrollieren.
+- Ressourcen manipulieren.
+- Ungültige Angriffe.
+- Ungültige Raumbeitritte.
+- Gefälschte Spielerbefehle.
+
+Führe die Tests tatsächlich aus.
+
+Dokumentiere Fehler und Testergebnisse.
+
+---
+
+## 19. Entwicklungsphasen
+
+Arbeite in folgenden Phasen:
+
+### Phase 1 – Analyse
+Bestehende Architektur untersuchen und Multiplayer-Konzept erstellen.
+
+### Phase 2 – Server
+Node.js-Server und Socket.IO einrichten.
+
+### Phase 3 – Lobby
+Räume, Raumcodes, Spielerlisten und Bereit-Status implementieren.
+
+### Phase 4 – Spielräume
+Teams, Kartenwahl und Spieleinstellungen integrieren.
+
+### Phase 5 – Multiplayer-Simulation
+Serverautoritative Spielsimulation implementieren.
+
+### Phase 6 – Netzwerk-Synchronisierung
+Spielzustände und Spielerbefehle synchronisieren.
+
+### Phase 7 – Spielmechaniken
+Einheiten, Gebäude, Ressourcen, Produktion und Kämpfe integrieren.
+
+### Phase 8 – Fog of War
+Teamabhängige Sichtbarkeit und Informationsübertragung implementieren.
+
+### Phase 9 – Wiederverbindung
+Verbindungsmanagement und Wiederverbindung umsetzen.
+
+### Phase 10 – Chat und Statistiken
+Kommunikation und Spielergebnisse integrieren.
+
+### Phase 11 – Sicherheit
+Validierung, Anti-Cheat und Belastungsschutz implementieren.
+
+### Phase 12 – Tests und Optimierung
+Mehrspielerbetrieb mit mehreren Clients testen.
+
+---
+
+## 20. Entwicklungsdokumentation
+
+Erstelle und pflege:
+
+- `MULTIPLAYER_ARCHITECTURE.md`
+- `MULTIPLAYER_EVENTS.md`
+- `MULTIPLAYER_SETUP.md`
+- `MULTIPLAYER_TESTS.md`
+- `DEVELOPMENT_STATUS.md`
+
+Dokumentiere:
+- Serverarchitektur.
+- Socket.IO-Events.
+- Datenstrukturen.
+- Synchronisierungsverfahren.
+- Lobby-System.
+- Verbindungsmanagement.
+- Sicherheitsmaßnahmen.
+- Installations- und Startanweisungen.
+
+---
+
+## 21. Verbindliche Qualitätsanforderungen
+
+- Ausschließlich JavaScript.
+- Socket.IO für die Kommunikation.
+- Node.js als Multiplayer-Server.
+- Serverseitige autoritative Spielsimulation.
+- Keine clientseitige Manipulation spielentscheidender Werte.
+- Singleplayer muss weiterhin funktionieren.
+- Keine unnötige Duplizierung bestehender Spielmechaniken.
+- Keine Platzhalter für zentrale Multiplayer-Funktionen.
+- Keine rein optischen Lobby-Buttons.
+- Keine vorgetäuschte Synchronisierung.
+- Keine Änderung bestehender Assets ohne Notwendigkeit.
+- Keine ungetesteten Funktionen als abgeschlossen markieren.
+
+Die Multiplayer-Funktion muss tatsächlich mit mindestens zwei unabhängigen Browser-Clients funktionieren.
+
+---
+
+## 22. Abschließendes Ziel
+
+Das Ergebnis soll ein vollständiges Online-Multiplayer-RTS namens WARFORGE sein.
+
+Zwei oder mehr Spieler sollen:
+
+1. WARFORGE starten.
+2. Den Multiplayer-Modus auswählen.
+3. Eine öffentliche Lobby öffnen oder einen privaten Raum erstellen.
+4. Freunde über einen Raumcode einladen.
+5. Teams auswählen.
+6. Die Karte und Spieleinstellungen festlegen.
+7. Bereit werden.
+8. Gemeinsam das Spiel starten.
+9. In Echtzeit gegeneinander oder miteinander spielen.
+10. Das Spiel ohne Synchronisierungsfehler beenden.
+
+**Beginne jetzt ausschließlich mit Phase 1. Analysiere das bestehende Projekt und erstelle einen detaillierten technischen Umsetzungsplan. Implementiere noch keine umfangreichen Änderungen, bevor die Analyse abgeschlossen ist.**

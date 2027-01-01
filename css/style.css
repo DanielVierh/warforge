@@ -170,6 +170,15 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 .briefing ul { margin: 8px 0; padding-left: 20px; color: var(--accent); } .briefing li { margin: 3px 0; }
 .slot { display: flex; justify-content: space-between; align-items: center; background: #1a2316; border: 1px solid #44593a; border-radius: 5px; padding: 8px 12px; margin: 6px 0; gap: 14px; }
 .slot small { color: var(--dim); display: block; }
+.lobby-panel { width: min(94vw, 680px); min-width: 0; }
+.lobby-notice, #lobby-status { color: #ffe08a; }
+.lobby-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lobby-fields input, .lobby-fields select, #lobby-player {
+  max-width: 100%; padding: 7px; color: var(--txt); background: #111a0e; border: 1px solid var(--line); border-radius: 4px;
+}
+.lobby-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.lobby-row span { min-width: 0; overflow-wrap: anywhere; }
+.lobby-row button { flex: none; }
 
 /* Forschung */
 .tech-panel { display: flex; flex-direction: column; overflow: hidden; }

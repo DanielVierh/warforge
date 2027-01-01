@@ -42,10 +42,12 @@ class UI {
       <button class="btn" data-act="setup" data-arg="free">Freies Spiel</button>
       <button class="btn" data-act="setup" data-arg="survival">Überlebensmodus</button>
       <button class="btn" data-act="campaign">Kampagne</button>
+      <button class="btn" data-act="multiplayer">Multiplayer</button>
       <button class="btn sec" data-act="saves" data-arg="load">Spiel laden</button>
       <button class="btn sec" data-act="settings">Einstellungen</button>
       <button class="btn sec" data-act="help">Steuerung &amp; Hilfe</button></div>`, true);
     add('setup', 'bg', '');
+    add('multiplayer', 'bg', '');
     add('campaign', 'bg', '');
     add('briefing', 'bg', '');
     add('settings', 'dim', '');
@@ -160,6 +162,10 @@ class UI {
     const app = this.app;
     switch (name) {
       case 'setup': this.openSetup(arg); break;
+      case 'multiplayer':
+        if (!this.multiplayer) this.multiplayer = new MultiplayerLobby(this);
+        this.multiplayer.open();
+        break;
       case 'campaign': this.openCampaign(); break;
       case 'settings': this.openSettings(); break;
       case 'help': this.prevScreen = this.currentScreen; this.overlay('help'); break;

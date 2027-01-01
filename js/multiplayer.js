@@ -1,0 +1,272 @@
+'use strict';
+
+class MultiplayerLobby {
+  constructor(ui) {
+    this.ui = ui;
+    this.screen = ui.$('scr-multiplayer');
+    this.screen.innerHTML = `<div class="panel lobby-panel">
+      <h2>Multiplayer-Lobby</h2>
+      <p class="lobby-notice">Die Lobby ist verfügbar. Der Multiplayer-Spielstart wird noch entwickelt.</p>
+      <p id="lobby-status" role="status" aria-live="polite"></p>
+      <div id="lobby-list-view">
+        <label for="lobby-player">Spielername</label>
+        <input id="lobby-player" maxlength="32" value="Spieler" autocomplete="nickname">
+        <h3>Öffentliche Räume</h3>
+        <div id="lobby-rooms"></div>
+        <h3>Raum erstellen</h3>
+        <div class="lobby-fields">
+          <label for="lobby-room-name">Raumname</label>
+          <input id="lobby-room-name" maxlength="32" value="WARFORGE">
+          <label for="lobby-capacity">Spielerzahl</label>
+          <select id="lobby-capacity"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          <label><input id="lobby-private" type="checkbox"> Privater Raum</label>
+          <button id="lobby-create" class="btn small lobby-action">Raum erstellen</button>
+        </div>
+        <h3>Mit Raumcode beitreten</h3>
+        <div class="lobby-fields">
+          <label for="lobby-code">Raumcode</label>
+          <input id="lobby-code" maxlength="16" autocomplete="off" spellcheck="false">
+          <button id="lobby-join" class="btn small lobby-action">Beitreten</button>
+        </div>
+      </div>
+      <div id="lobby-room-view" class="hidden">
+        <h3 id="lobby-room-title"></h3>
+        <p>Raumcode: <strong id="lobby-room-code"></strong></p>
+        <div id="lobby-players"></div>
+        <div class="btnrow">
+          <button id="lobby-ready" class="btn small lobby-action"></button>
+          <button id="lobby-leave" class="btn small sec lobby-action">Raum verlassen</button>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button id="lobby-reconnect" class="btn small lobby-action hidden">Erneut verbinden</button>
+        <button id="lobby-back" class="btn small sec">Zurück</button>
+      </div>
+    </div>`;
+    this.$ = id => this.screen.querySelector('#' + id);
+    this.rooms = [];
+    this.room = null;
+    this.socket = null;
+    this.busy = false;
+    this.active = false;
+    this.connecting = false;
+    this.generation = 0;
+    this.$('lobby-back').onclick = () => this.close();
+    this.$('lobby-reconnect').onclick = () => this.connect();
+    this.$('lobby-create').onclick = () => this.create();
+    this.$('lobby-join').onclick = () => this.join(this.$('lobby-code').value.trim().toUpperCase());
+    this.$('lobby-ready').onclick = () => this.toggleReady();
+    this.$('lobby-leave').onclick = () => this.leave();
+  }
+
+  async open() {
+    this.active = true;
+    const generation = ++this.generation;
+    this.ui.show('multiplayer');
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      this.status('Bitte das Spiel über den WARFORGE-Server öffnen (npm start).');
+      this.render();
+      return;
+    }
+    this.connecting = true;
+    this.status('Verbindung wird hergestellt …');
+    this.render();
+    try {
+      if (!window.io) await this.loadSocket();
+    } catch (error) {
+      if (this.active && this.generation === generation) {
+        this.connecting = false;
+        this.status('Socket.IO konnte nicht geladen werden. Ist der WARFORGE-Server erreichbar?');
+        this.render();
+      }
+      return;
+    }
+    if (this.active && this.generation === generation) this.connect();
+  }
+
+  loadSocket() {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/socket.io/socket.io.js';
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error('Socket.IO konnte nicht geladen werden')); };
+      document.head.appendChild(script);
+    });
+  }
+
+  connect() {
+    if (!window.io) { this.open(); return; }
+    if (this.socket) this.socket.disconnect();
+    this.busy = false;
+    this.connecting = true;
+    this.room = null;
+    this.rooms = [];
+    const socket = window.io({ autoConnect: false, reconnection: false, timeout: 5000 });
+    this.socket = socket;
+    socket.on('connect', () => {
+      if (this.socket !== socket) return;
+      this.connecting = false;
+      this.status('Verbunden');
+      this.render();
+      this.request(MULTIPLAYER_EVENTS.LIST, {}).then(result => {
+        if (result) { this.rooms = result.rooms; this.render(); }
+      });
+    });
+    socket.on('connect_error', () => {
+      if (this.socket !== socket) return;
+      this.connecting = false;
+      this.status('Verbindung zum Server fehlgeschlagen.');
+      this.render();
+    });
+    socket.on('disconnect', () => {
+      if (this.socket !== socket) return;
+      this.connecting = false;
+      this.room = null;
+      this.rooms = [];
+      this.status('Verbindung getrennt. Bitte erneut verbinden.');
+      this.render();
+    });
+    socket.on(MULTIPLAYER_EVENTS.UPDATED, rooms => {
+      if (this.socket !== socket) return;
+      this.rooms = rooms;
+      this.render();
+    });
+    socket.on(MULTIPLAYER_EVENTS.ROOM_UPDATED, room => {
+      if (this.socket === socket && room.players.some(player => player.id === socket.id)) { this.room = room; this.render(); }
+    });
+    socket.on(MULTIPLAYER_EVENTS.KICKED, () => {
+      if (this.socket !== socket) return;
+      this.room = null;
+      this.status('Du wurdest vom Host aus dem Raum entfernt.');
+      this.render();
+    });
+    this.status('Verbindung wird hergestellt …');
+    this.render();
+    socket.connect();
+  }
+
+  close() {
+    this.active = false;
+    this.generation++;
+    this.connecting = false;
+    const socket = this.socket;
+    this.socket = null;
+    if (socket) socket.disconnect();
+    this.room = null;
+    this.rooms = [];
+    this.busy = false;
+    this.ui.show('main');
+  }
+
+  status(text) { this.$('lobby-status').textContent = text; }
+
+  async request(event, data) {
+    const socket = this.socket;
+    if (!socket || !socket.connected) { this.status('Keine Verbindung zum Server.'); return null; }
+    if (this.busy) return null;
+    this.busy = true;
+    this.render();
+    let result;
+    try {
+      result = await socket.timeout(5000).emitWithAck(event, data);
+    } catch (error) {
+      if (this.socket === socket && this.active) this.status('Keine Antwort vom Server.');
+      return null;
+    } finally {
+      if (this.socket === socket) { this.busy = false; this.render(); }
+    }
+    if (this.socket !== socket || !this.active) return null;
+    if (!result || typeof result.ok !== 'boolean' || (!result.ok && typeof result.error !== 'string')) {
+      this.status('Ungültige Antwort vom Server.');
+      return null;
+    }
+    if (!result.ok) { this.status(result.error); return null; }
+    return result;
+  }
+
+  async create() {
+    const result = await this.request(MULTIPLAYER_EVENTS.CREATE, {
+      name: this.$('lobby-room-name').value.trim(),
+      playerName: this.$('lobby-player').value.trim(),
+      private: this.$('lobby-private').checked,
+      maxPlayers: Number(this.$('lobby-capacity').value)
+    });
+    if (result) { this.room = result.room; this.status('Raum erstellt.'); this.render(); }
+  }
+
+  async join(code) {
+    const result = await this.request(MULTIPLAYER_EVENTS.JOIN, {
+      code, playerName: this.$('lobby-player').value.trim()
+    });
+    if (result) { this.room = result.room; this.status('Raum beigetreten.'); this.render(); }
+  }
+
+  async leave() {
+    const result = await this.request(MULTIPLAYER_EVENTS.LEAVE, {});
+    if (result) { this.room = null; this.status('Raum verlassen.'); this.render(); }
+  }
+
+  async toggleReady() {
+    const player = this.room && this.room.players.find(p => p.id === this.socket.id);
+    if (!player) { this.status('Spieler nicht im Raum gefunden.'); return; }
+    const result = await this.request(MULTIPLAYER_EVENTS.READY, { ready: !player.ready });
+    if (result) { this.room = result.room; this.render(); }
+  }
+
+  async kick(playerId) {
+    const result = await this.request(MULTIPLAYER_EVENTS.KICK, { playerId });
+    if (result) this.status('Spieler entfernt.');
+  }
+
+  render() {
+    const connected = !!(this.socket && this.socket.connected);
+    this.$('lobby-list-view').classList.toggle('hidden', !!this.room);
+    this.$('lobby-room-view').classList.toggle('hidden', !this.room);
+    this.$('lobby-reconnect').classList.toggle('hidden', connected || this.connecting || !this.active || location.protocol === 'file:');
+    for (const button of this.screen.querySelectorAll('.lobby-action')) button.disabled = this.busy || (!connected && button.id !== 'lobby-reconnect');
+    const list = this.$('lobby-rooms');
+    list.replaceChildren();
+    if (!this.rooms.length) {
+      const empty = document.createElement('p');
+      empty.className = 'dim';
+      empty.textContent = 'Keine öffentlichen Räume.';
+      list.appendChild(empty);
+    }
+    for (const room of this.rooms) {
+      const row = document.createElement('div');
+      row.className = 'lobby-row';
+      const label = document.createElement('span');
+      label.textContent = room.name + ' (' + room.players.length + '/' + room.maxPlayers + ')';
+      const join = document.createElement('button');
+      join.className = 'btn small';
+      join.textContent = 'Beitreten';
+      join.disabled = !connected || this.busy || room.players.length >= room.maxPlayers;
+      join.onclick = () => this.join(room.code);
+      row.append(label, join);
+      list.appendChild(row);
+    }
+    if (!this.room) return;
+    this.$('lobby-room-title').textContent = this.room.name;
+    this.$('lobby-room-code').textContent = this.room.code;
+    const players = this.$('lobby-players');
+    players.replaceChildren();
+    for (const player of this.room.players) {
+      const row = document.createElement('div');
+      row.className = 'lobby-row';
+      const label = document.createElement('span');
+      label.textContent = player.name + (player.id === this.room.host ? ' (Host)' : '') + (player.ready ? ' – Bereit' : ' – Nicht bereit');
+      row.appendChild(label);
+      if (this.socket.id === this.room.host && player.id !== this.socket.id) {
+        const kick = document.createElement('button');
+        kick.className = 'btn small sec';
+        kick.textContent = 'Entfernen';
+        kick.disabled = this.busy || !connected;
+        kick.onclick = () => this.kick(player.id);
+        row.appendChild(kick);
+      }
+      players.appendChild(row);
+    }
+    const own = this.room.players.find(p => p.id === this.socket.id);
+    this.$('lobby-ready').textContent = own && own.ready ? 'Nicht bereit' : 'Bereit';
+  }
+}

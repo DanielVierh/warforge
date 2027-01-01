@@ -294,3 +294,23 @@ Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
 - `node --test tests/update3.test.js tests/update5.test.js`: 19 Tests bestanden.
   Im Browser wurden die Baukarten bei fünf Desktop- und Mobilansichten sowie
   die Markierungen belegter Metall- und Ölvorkommen geprüft.
+
+# Entwicklungsstand: Update 11 – Multiplayer
+
+- Phase 1 abgeschlossen: bestehende Simulation, Eingabe, Karten, Sicht,
+  Speicherung und Multiplayer-Risiken analysiert. Architektur und
+  Umsetzungsphasen stehen in `MULTIPLAYER_ARCHITECTURE.md`.
+- Ausgangstest `node --test tests\*.test.js`: 49 Tests bestanden.
+- Phase 2: Node-/Socket.IO-Server, kontrollierter Start und Shutdown sowie
+  Zugriff auf den bestehenden Spielkern sind implementiert und getestet.
+- Phase 3 teilweise: Serverseitige Räume mit öffentlicher Liste, privaten
+  Raumcodes, Beitritt, Bereitschaft, Verlassen und Hostwechsel sind mit
+  unabhängigen Socket.IO-Clients getestet. Die Lobby-Oberfläche unterstützt
+  diese Funktionen und das Entfernen durch den Host. Die Obergrenze beträgt
+  vorläufig vier Spieler; ein Spielstart existiert nicht.
+- Phasen 4–12 sind offen. Insbesondere sind weder autoritative
+  Mehrspielerpartien noch Synchronisierung oder Wiederverbindung umgesetzt.
+- `npm test`: 52 Tests bestanden, davon drei Tests für Server und Raumverwaltung.
+- Browserprüfung mit zwei Seiten: Raum erstellen, beitreten, Bereitschaft,
+  Entfernen, Verbindungsabbruch und erneute Verbindung. Mobile Breite und
+  Eingaben mit HTML-Sonderzeichen wurden ebenfalls geprüft.

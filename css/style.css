@@ -86,18 +86,18 @@ button { font-family: inherit; color: var(--txt); cursor: pointer; }
 #cmdtabs button { background: #1a2316; border: 1px solid var(--line); border-bottom: none; border-radius: 4px 4px 0 0; padding: 4px 12px; font-size: 12px; }
 #cmdtabs button.act { background: #2f4025; color: var(--accent); border-color: var(--accent); }
 #cmdcard { flex: 1; padding: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; overflow-y: auto; border-top: 1px solid var(--line); }
-.cbtn { width: 106px; height: 66px; background: linear-gradient(#2b3a22, #1a2315); border: 1px solid #44593a; border-radius: 5px; padding: 3px;
+.cbtn { width: 132px; height: 66px; background: linear-gradient(#2b3a22, #1a2315); border: 1px solid #44593a; border-radius: 5px; padding: 3px;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-size: 11px; position: relative; }
 .cbtn:hover { border-color: var(--accent); background: linear-gradient(#3a4d2e, #22301a); }
 .cbtn img { width: 34px; height: 34px; }
-.cbtn .cn { font-size: 11px; font-weight: 600; line-height: 1.1; text-align: center; }
-.cbtn .cc { font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+.cbtn .cn { font-size: 11px; font-weight: 600; line-height: 1.1; text-align: center; max-height: 24px; overflow: hidden; }
+.cbtn .cc { font-size: 9.5px; color: var(--dim); white-space: nowrap; margin-top: auto; }
 .cbtn.poor .cc { color: #ff8a73; }
 .cbtn.locked { opacity: .42; filter: grayscale(.7); }
 .cbtn .hk { position: absolute; top: 2px; right: 4px; font-size: 9px; color: var(--accent); }
 .cbtn .qn { position: absolute; top: 2px; left: 4px; font-size: 11px; color: #fff; font-weight: bold; background: var(--blue); border-radius: 8px; padding: 0 5px; }
 .cbtn.act { border-color: #58ff7a; box-shadow: 0 0 8px #58ff7a66; }
-.cbtn.wide { width: 120px; flex-direction: row; gap: 4px; height: 44px; }
+.cbtn.wide { width: 144px; flex-direction: row; gap: 4px; height: 44px; }
 .cbtn.wide .cn { font-size: 12px; }
 .cbtn.danger:hover { border-color: var(--bad); }
 
@@ -193,7 +193,7 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 @media (max-width: 1250px) {
   :root { --lw: 170px; --rw: 200px; --bh: 178px; }
   #selinfo { width: 240px; }
-  .cbtn { width: 96px; height: 62px; }
+  .cbtn { width: 116px; height: 62px; }
   .res { min-width: 70px; padding: 3px 6px; } .tbtn { padding: 4px 7px; }
   .techgrid { min-width: 760px; grid-template-columns: repeat(3, 1fr); }
   .logo h1 { font-size: 44px; }
@@ -259,8 +259,9 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui #cmdtabs { padding: 2px 3px 0; }
 .touch-ui #cmdtabs button { flex: 1; padding: 5px 2px; font-size: 11px; }
 .touch-ui #cmdcard { padding: 3px; gap: 3px; }
-.touch-ui .cbtn { width: 94px; min-height: 62px; height: auto; }
-.touch-ui .cbtn.wide { width: auto; min-width: 90px; min-height: 40px; }
+.touch-ui .cbtn { width: 116px; min-height: 62px; height: auto; }
+.touch-ui .cbtn.wide { width: auto; min-width: 116px; min-height: 40px; }
+.touch-ui .cbtn .cn { max-height: none; }
 .touch-ui .cbtn .cc { white-space: normal; }
 .touch-ui .mobile-category { width: 100%; color: var(--accent); font-size: 11px; padding: 3px; }
 .touch-ui .mobile-queue { width: 100%; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
@@ -288,6 +289,10 @@ canvas#game, #minimap { touch-action: none; }
 .tech button { white-space: normal; line-height: 1.2; }
 .tech .d { min-height: 30px; }
 .touch-ui .cbtn .cc { overflow: visible; text-overflow: clip; }
+.cbtn.build-item { height: auto; min-height: 66px; }
+.cbtn.build-item img { flex: none; }
+.cbtn.build-item .cn { max-height: none; overflow: visible; }
+.cbtn.build-item .cc { white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; }
 @media (orientation: landscape) and (max-height: 500px) {
   .touch-ui { --th: calc(38px + env(safe-area-inset-top, 0px)); }
   .touch-ui #topbar { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: 1fr; }

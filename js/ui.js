@@ -1080,7 +1080,7 @@ class UI {
         if (name) { const heading = document.createElement('div'); heading.className = 'mobile-category'; heading.textContent = name; card.appendChild(heading); }
         for (const t of types) {
           const d = BUILDINGS[t], rq = g.buildingReqOk(p, t), ok = aff(d.cost);
-          const b = mk((rq.ok ? '' : 'locked ') + (ok ? '' : 'poor ') + (this.placing && this.placing.type === t ? 'act' : ''), r.iconFor('b', t), d.name, costStr(d.cost));
+          const b = mk('build-item ' + (rq.ok ? '' : 'locked ') + (ok ? '' : 'poor ') + (this.placing && this.placing.type === t ? 'act' : ''), r.iconFor('b', t), d.name, costStr(d.cost));
           if (this.app.touchMode && !rq.ok) { const reason = document.createElement('span'); reason.className = 'cc'; reason.textContent = rq.reason; b.appendChild(reason); }
           b.dataset.tip = this.tipFor('b', t);
           b.onclick = () => { if (!rq.ok) this.error(rq.reason); else this.startPlacing(t); };

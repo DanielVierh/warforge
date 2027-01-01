@@ -1023,10 +1023,11 @@ class Renderer {
     }
     // Vorkommen
     for (const n of g.map.nodes) {
-      if (n.building || n.amount <= 0) { if (!n.building && n.amount <= 0) this.drawDepleted(c, n); continue; }
+      if (n.building) continue;
       if (n.x < vx0 - 80 || n.x > vx1 + 80 || n.y < vy0 - 80 || n.y > vy1 + 80) continue;
       const tv = g.vis[Math.floor(n.y / TS) * g.W + Math.floor(n.x / TS)];
       if (tv === 0) continue;
+      if (!n.unlimited && n.amount <= 0) { this.drawDepleted(c, n, now); continue; }
       this.drawNode(c, n, now);
     }
     // Decals
@@ -1060,6 +1061,9 @@ class Renderer {
     const blds = g.buildings.filter(b => !b.dead && b.x > vx0 - 150 && b.x < vx1 + 150 && b.y > vy0 - 150 && b.y < vy1 + 150 && (b.owner === 0 || b.seen));
     blds.sort((a, b) => (a.ty + a.h) - (b.ty + b.h));
     for (const b of blds) this.drawBuildingEntity(c, b, now, o);
+    for (const b of blds) {
+      if (b.node && !b.node.unlimited && b.node.amount <= 0 && seeTile(b.x, b.y) !== 0) this.drawDepletedBuilding(c, b);
+    }
     // Einheiten
     const units = [];
     for (const u of g.units) {
@@ -1163,8 +1167,29 @@ class Renderer {
       }
     }
   }
-  drawDepleted(c, n) {
-    c.fillStyle = 'rgba(30,24,18,0.5)'; c.beginPath(); c.ellipse(n.x, n.y, 44, 34, 0, 0, TAU); c.fill();
+  drawDepleted(c, n, now) {
+    const pulse = 0.6 + 0.4 * Math.sin(now * 2.4 + n.id);
+    c.fillStyle = 'rgba(38,30,24,0.7)'; c.beginPath(); c.ellipse(n.x, n.y + 2, 48, 36, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(14,12,10,0.9)'; c.lineWidth = 2; c.beginPath(); c.ellipse(n.x, n.y + 2, 48, 36, 0, 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(n.x, n.y + 2, 30, 20, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(240,110,70,' + (0.55 + pulse * 0.35) + ')';
+    c.lineWidth = 4;
+    c.beginPath(); c.moveTo(n.x - 18, n.y - 14); c.lineTo(n.x + 18, n.y + 18); c.stroke();
+    c.beginPath(); c.moveTo(n.x + 18, n.y - 14); c.lineTo(n.x - 18, n.y + 18); c.stroke();
+    c.fillStyle = 'rgba(255,230,200,0.92)';
+    c.font = 'bold 10px sans-serif';
+    c.textAlign = 'center';
+    c.fillText('ERSCHÖPFT', n.x, n.y - 24);
+  }
+
+  drawDepletedBuilding(c, b) {
+    const y = b.ty * TS - b.def.height - 10;
+    c.save();
+    c.fillStyle = '#391a15'; c.fillRect(b.x - 42, y - 14, 84, 18);
+    c.strokeStyle = '#ff6f52'; c.lineWidth = 2; c.strokeRect(b.x - 42, y - 14, 84, 18);
+    c.fillStyle = '#fff0d4'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('ERSCHÖPFT', b.x, y - 5);
+    c.restore();
   }
 
   drawBuildingEntity(c, b, now, o) {
@@ -1389,12 +1414,14 @@ class Renderer {
     c.imageSmoothingEnabled = false;
     c.drawImage(this.miniBase, 0, 0, S, S);
     for (const n of g.map.nodes) {
-      if (n.amount <= 0 || g.vis[Math.floor(n.y / TS) * g.W + Math.floor(n.x / TS)] === 0) continue;
-      c.fillStyle = n.type === 'metal' ? '#d6e2ee' : '#16161c'; c.fillRect(n.x * sx - 2, n.y * sx - 2, 4, 4);
-      if (n.type === 'oil') { c.strokeStyle = '#a78bfa'; c.lineWidth = 1; c.strokeRect(n.x * sx - 2, n.y * sx - 2, 4, 4); }
+      if (g.vis[Math.floor(n.y / TS) * g.W + Math.floor(n.x / TS)] === 0) continue;
+      const nx = n.x * sx - 2, ny = n.y * sx - 2;
+      if (!n.unlimited && n.amount <= 0) continue;
+      c.fillStyle = n.type === 'metal' ? '#d6e2ee' : '#16161c'; c.fillRect(nx, ny, 4, 4);
+      if (n.type === 'oil') { c.strokeStyle = '#a78bfa'; c.lineWidth = 1; c.strokeRect(nx, ny, 4, 4); }
     }
     const radar = g.players[0].radar;
-    const radars = radar ? g.buildings.filter(b => b.owner === 0 && b.type === 'radar' && b.built && !b.dead) : [];
+    const radars = radar ? g.buildings.filter(b => b.owner === 0 && (b.type === 'radar' || b.type === 'comms') && b.built && !b.dead) : [];
     const blip = (e, big) => { c.fillRect(e.x * sx - (big ? 2.5 : 1.2), e.y * sx - (big ? 2.5 : 1.2), big ? 5 : 2.4, big ? 5 : 2.4); };
     for (const b of g.buildings) {
       if (b.dead) continue;
@@ -1406,10 +1433,21 @@ class Renderer {
       if (u.owner !== 0) {
         const vis = g.vis[Math.floor(u.y / TS) * g.W + Math.floor(u.x / TS)] === 2;
         let seen = vis;
-        if (!seen && radar) for (const r of radars) if (dist(r.x, r.y, u.x, u.y) < 38 * TS) { seen = true; break; }
+        if (!seen && radar) for (const r of radars) {
+          const radarRange = (r.type === 'comms' ? 38 : 76) * TS;
+          if (dist(r.x, r.y, u.x, u.y) < radarRange) { seen = true; break; }
+        }
         if (!seen) continue;
       }
       c.fillStyle = PLAYER_COLORS[u.owner]; blip(u, u.cls === 'veh');
+    }
+    for (const n of g.map.nodes) {
+      if (n.unlimited || n.amount > 0 || g.vis[Math.floor(n.y / TS) * g.W + Math.floor(n.x / TS)] === 0) continue;
+      const nx = n.x * sx - 2, ny = n.y * sx - 2;
+      c.fillStyle = '#3a312b'; c.fillRect(nx, ny, 4, 4);
+      c.strokeStyle = '#ff6f52'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(nx, ny); c.lineTo(nx + 4, ny + 4); c.stroke();
+      c.beginPath(); c.moveTo(nx + 4, ny); c.lineTo(nx, ny + 4); c.stroke();
     }
     c.drawImage(this.fogCanvas, 0, 0, S, S);
     // Kamerarechteck (nur der sichtbare Spielbereich zwischen den Panels)

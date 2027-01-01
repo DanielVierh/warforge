@@ -283,3 +283,14 @@ Mehrfingerbedienung und Bildraten müssen dort noch geprüft werden.
 - `node --test tests/*.test.js`: 46 Tests bestanden. Neue Tests in
   `tests/update9.test.js` prüfen den Playlist-Wechsel und dass alle drei
   Stücke eigene Noten-/Drum-Events erzeugen.
+
+# Entwicklungsstand: Update 10
+
+- Erschöpfte Metall- und Ölvorkommen sind in der Spielwelt und auf der Minimap
+  markiert, auch wenn eine Mine oder Raffinerie darauf steht.
+- Das Kommunikationszentrum benötigt eine fertiggestellte eigene Radarstation.
+- Baukarten zeigen Gebäudenamen und Kosten auf Desktop und Mobilgeräten ohne
+  Abschneiden an; die Kartenhöhe passt sich ihrem Inhalt an.
+- `node --test tests/update3.test.js tests/update5.test.js`: 19 Tests bestanden.
+  Im Browser wurden die Baukarten bei fünf Desktop- und Mobilansichten sowie
+  die Markierungen belegter Metall- und Ölvorkommen geprüft.

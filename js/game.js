@@ -276,6 +276,7 @@ class Game {
   buildingReqOk(p, type) {
     const d = BUILDINGS[type];
     if (!d.buildable && d.buildable !== undefined) return { ok: false, reason: 'Nicht baubar' };
+    if (d.maxCount && (p.countsAll[type] || 0) >= d.maxCount) return { ok: false, reason: 'Limit erreicht' };
     for (const r of d.req || []) if (!p.counts[r]) return { ok: false, reason: 'Benötigt: ' + BUILDINGS[r].name };
     if (!p.counts.hq) return { ok: false, reason: 'Kommandozentrale benötigt' };
     if (d.tech && !p.techs[d.tech]) return { ok: false, reason: 'Forschung: ' + TECHS[d.tech].name };

@@ -5,12 +5,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { performance } = require('node:perf_hooks');
 
-const context = vm.createContext({ console });
+const context = vm.createContext({ console, performance });
 for (const file of ['util', 'data', 'map', 'game', 'ai', 'render']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', file + '.js'), 'utf8'), context);
 }
-const { Game, BUILDINGS, BUILD_ORDER, BLD_DRAW, TS } = vm.runInContext('({ Game, BUILDINGS, BUILD_ORDER, BLD_DRAW, TS })', context);
+const { Game, Renderer, BUILDINGS, BUILD_ORDER, BLD_DRAW, PLAYER_COLORS, TS } = vm.runInContext('({ Game, Renderer, BUILDINGS, BUILD_ORDER, BLD_DRAW, PLAYER_COLORS, TS })', context);
 
 function createGame() {
   const g = new Game({ mode: 'free', size: 'small', seed: 42, enemies: 1, startIndex: 0, difficulty: 'medium' });
@@ -31,7 +32,7 @@ function close(actual, expected) {
 
 test('all phase-one buildings are buildable, charged and completed through the normal construction system', () => {
   const g = createGame(), p = g.players[0];
-  for (const type of ['power', 'barracks', 'factory', 'ammo_factory']) add(g, type);
+  for (const type of ['power', 'barracks', 'factory', 'ammo_factory', 'radar']) add(g, type);
   const types = ['airfield', 'flak', 'missile_defense', 'military_hq', 'workshop', 'comms', 'artillery_post', 'hospital', 'ammo_factory'];
   for (const type of types) {
     assert.ok(BUILD_ORDER.includes(type));
@@ -48,6 +49,86 @@ test('all phase-one buildings are buildable, charged and completed through the n
     g.updateBuilding(result.building, BUILDINGS[type].time / p.eff + 0.1);
     assert.equal(result.building.built, true);
   }
+});
+
+test('communications center requires a completed radar station owned by the player', () => {
+  const g = createGame(), p = g.players[0];
+  add(g, 'power');
+  add(g, 'barracks');
+  assert.equal(g.buildingReqOk(p, 'comms').reason, 'Benötigt: Radarstation');
+  add(g, 'radar', 1);
+  assert.equal(g.buildingReqOk(p, 'comms').ok, false);
+  const radar = g.addBuilding('radar', 0, 30, 30, false);
+  g.refreshCounts();
+  assert.equal(g.buildingReqOk(p, 'comms').ok, false);
+  radar.built = true;
+  g.refreshCounts();
+  assert.equal(g.buildingReqOk(p, 'comms').ok, true);
+  radar.dead = true;
+  g.refreshCounts();
+  assert.equal(g.buildingReqOk(p, 'comms').ok, false);
+});
+
+test('depleted deposits remain marked above mines and refineries and on the minimap', () => {
+  const W = 32, vis = new Uint8Array(W * W).fill(2);
+  const nodes = ['metal', 'oil'].map((type, i) => ({
+    type, x: (4 + 8 * i) * TS, y: 4 * TS, amount: 0, unlimited: false
+  }));
+  const buildings = nodes.map(n => {
+    const b = { x: n.x, y: n.y, tx: n.x / TS, ty: n.y / TS, w: 3, h: 3, owner: 0, node: n };
+    n.building = b;
+    return b;
+  });
+  nodes.push(...['metal', 'oil'].map((type, i) => ({
+    type, x: (4 + 8 * i) * TS, y: 12 * TS, amount: 0, unlimited: false
+  })));
+  const g = {
+    W, H: W, vis, map: { nodes }, buildings, units: [], decals: [], projectiles: [], markers: [],
+    players: [{ radar: false }]
+  };
+  const calls = [];
+  const c = new Proxy({}, { get: (target, key) => target[key] || (() => {}), set: (target, key, value) => (target[key] = value, true) });
+  const renderer = Object.assign(Object.create(Renderer.prototype), {
+    g, ctx: c, canvas: { width: 1024, height: 1024 }, cam: { x: 0, y: 0, zoom: 1 },
+    vw: 1024, vh: 1024, dpr: 1, quality: 'low', view: { x0: 0, y0: 0, x1: 1024, y1: 1024 },
+    drawDepleted(c, n) { calls.push(['deposit', n.type]); },
+    getChunk() {}, drawBuildingEntity(c, b) { calls.push(['building', b.node.type]); },
+    drawDepletedBuilding(c, b) { calls.push(['marker', b.node.type]); },
+    drawParticles() {}, drawFog() {}
+  });
+  renderer.draw({});
+  assert.deepEqual(calls, [['deposit', 'metal'], ['deposit', 'oil'], ['building', 'metal'], ['building', 'oil'], ['marker', 'metal'], ['marker', 'oil']]);
+  nodes[0].unlimited = true;
+  vis[4 * W + 12] = 0;
+  calls.length = 0;
+  renderer.draw({});
+  assert.deepEqual(calls, [['deposit', 'metal'], ['deposit', 'oil'], ['building', 'metal'], ['building', 'oil']]);
+  nodes[0].unlimited = false;
+  vis[4 * W + 12] = 2;
+  const paints = [];
+  c.fillRect = function () { paints.push(this.fillStyle); };
+  renderer.drawMinimap({ width: 196, getContext: () => c }, [], 0);
+  assert.deepEqual(paints, [PLAYER_COLORS[0], PLAYER_COLORS[0], '#3a312b', '#3a312b', '#3a312b', '#3a312b']);
+});
+
+test('radar station can only be built once', () => {
+  const g = createGame(), p = g.players[0];
+  for (const type of ['power', 'barracks', 'lab']) add(g, type);
+  let firstSite;
+  for (let y = 2; y < g.H - 5 && !firstSite; y++) for (let x = 2; x < g.W - 5; x++) {
+    if (g.canPlace(p, 'radar', x, y).ok) { firstSite = { x, y }; break; }
+  }
+  assert.ok(firstSite);
+  const first = g.startBuild(0, 'radar', firstSite.x, firstSite.y);
+  assert.equal(first.ok, true, first.reason);
+  let secondSite;
+  for (let y = 2; y < g.H - 5 && !secondSite; y++) for (let x = 2; x < g.W - 5; x++) {
+    if (g.canPlace(p, 'radar', x, y).ok) { secondSite = { x, y }; break; }
+  }
+  assert.ok(secondSite);
+  const second = g.startBuild(0, 'radar', secondSite.x, secondSite.y);
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'Limit erreicht');
 });
 
 test('ammunition production charges resources, supports cancellation and survives saving', () => {

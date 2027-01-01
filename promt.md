@@ -1432,3 +1432,9 @@ Die mobile Steuerung muss präzise, intuitiv und komfortabel sein.
 **Musik**
 
 - 2 neue Hintergrundlieder erstellen. Sollen eher rockig, militärisch sein.
+
+## Update 10
+
+- Wenn Metall oder Öl vorkommen erschöpft, ist dies deutlich sichtbar.
+- Kommunikationszentrum kann erst gebaut werden, wenn die Radarstation gebaut wurde.
+- Benötigte Ressourcen bei allen Items im Baumenü immer sichtbar.

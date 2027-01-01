@@ -144,3 +144,92 @@ test('server starts an authoritative match, filters state and restores a disconn
   assert.equal(resumed.state.playerId, 1);
   assert.equal((await send(replacement, EVENTS.GAME_COMMAND, { id: 2, command: { type: 'stop', ids: [own.id] } })).ok, true);
 });
+
+test('six clients can start balanced teams and team chat stays private', async t => {
+  const app = createServer();
+  const address = await app.listen(0, '127.0.0.1');
+  t.after(() => app.close());
+  const base = `http://127.0.0.1:${address.port}`;
+  const clients = Array.from({ length: 7 }, () => io(base, { forceNew: true }));
+  t.after(() => clients.forEach(client => client.disconnect()));
+  await Promise.all(clients.map(client => new Promise((resolve, reject) => {
+    client.once('connect', resolve);
+    client.once('connect_error', reject);
+  })));
+  const send = (client, event, data = {}) => client.timeout(10000).emitWithAck(event, data);
+  const inbox = clients.map(() => []);
+  clients.forEach((client, i) => client.on(EVENTS.CHAT_MESSAGE, message => inbox[i].push(message)));
+  const created = await send(clients[0], EVENTS.CREATE, {
+    name: '3v3', playerName: 'Spieler 0', private: true, maxPlayers: 6, mode: 'teams'
+  });
+  assert.equal(created.ok, true);
+  for (let i = 1; i < 6; i++) {
+    assert.equal((await send(clients[i], EVENTS.JOIN, { code: created.room.code, playerName: 'Spieler ' + i })).ok, true);
+  }
+  assert.equal((await send(clients[1], EVENTS.TEAM, { playerId: clients[0].id, team: 1 })).ok, false);
+  assert.equal((await send(clients[0], EVENTS.TEAM, { team: 1 })).ok, true);
+  for (const client of clients.slice(0, 6)) await send(client, EVENTS.READY, { ready: true });
+  assert.equal((await send(clients[0], EVENTS.START)).ok, false);
+  const restored = await send(clients[0], EVENTS.TEAM, { team: 0 });
+  assert.equal(restored.room.players.every(p => !p.ready), true);
+  for (const client of clients.slice(0, 6)) await send(client, EVENTS.READY, { ready: true });
+  const receivedRoomChat = new Promise(resolve => clients[1].once(EVENTS.CHAT_MESSAGE, resolve));
+  assert.equal((await send(clients[0], EVENTS.CHAT_SEND, { scope: 'room', text: '<img src=x>' })).ok, true);
+  assert.equal((await receivedRoomChat).text, '<img src=x>');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(inbox[6].length, 0);
+  inbox.forEach(messages => { messages.length = 0; });
+  const starts = clients.slice(0, 6).map(client => new Promise(resolve => client.once(EVENTS.GAME_STARTED, resolve)));
+  assert.equal((await send(clients[0], EVENTS.START)).ok, true);
+  const initial = await Promise.all(starts);
+  assert.equal(initial[0].state.map.width, 128);
+  assert.deepEqual(initial[0].state.players.map(p => p.team), [0, 1, 0, 1, 0, 1]);
+  initial.forEach((start, i) => {
+    const hq = start.state.buildings.find(b => b.owner === i && b.type === 'hq');
+    assert.ok(i % 2 === 0 ? hq.ty < 64 : hq.ty > 64);
+  });
+  assert.equal(initial[0].state.players[0].color, initial[0].state.players[2].color);
+  assert.notEqual(initial[0].state.players[0].color, initial[0].state.players[1].color);
+  const own = initial[0].state.units.find(u => u.owner === 0 && u.type === 'rifle');
+  const ally = initial[0].state.units.find(u => u.owner === 2 && u.type === 'rifle');
+  assert.equal((await send(clients[0], EVENTS.GAME_COMMAND, { id: 0, command: { type: 'attack', ids: [own.id], targetId: ally.id } })).ok, false);
+  const teammateChat = new Promise(resolve => clients[2].once(EVENTS.CHAT_MESSAGE, resolve));
+  assert.equal((await send(clients[0], EVENTS.CHAT_SEND, { scope: 'team', text: 'Nur Team Blau' })).ok, true);
+  assert.equal((await teammateChat).text, 'Nur Team Blau');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(inbox[1].length, 0);
+  assert.equal(inbox[3].length, 0);
+  assert.equal(inbox[5].length, 0);
+  assert.equal(inbox[6].length, 0);
+  const everyoneChat = new Promise(resolve => clients[1].once(EVENTS.CHAT_MESSAGE, resolve));
+  assert.equal((await send(clients[0], EVENTS.CHAT_SEND, { scope: 'game', text: 'An alle' })).ok, true);
+  assert.equal((await everyoneChat).text, 'An alle');
+  const ended = new Promise(resolve => {
+    const listener = delta => {
+      if (delta.changes.over) { clients[1].off(EVENTS.GAME_STATE, listener); resolve(delta); }
+    };
+    clients[1].on(EVENTS.GAME_STATE, listener);
+  });
+  for (const index of [0, 2, 4]) assert.equal((await send(clients[index], EVENTS.LEAVE)).ok, true);
+  assert.equal((await ended).changes.result.winningTeam, 1);
+});
+
+test('lobby chat rejects invalid input and rate-limits messages', async t => {
+  const app = createServer();
+  const address = await app.listen(0, '127.0.0.1');
+  t.after(() => app.close());
+  const base = `http://127.0.0.1:${address.port}`;
+  const clients = [io(base, { forceNew: true }), io(base, { forceNew: true })];
+  t.after(() => clients.forEach(client => client.disconnect()));
+  await Promise.all(clients.map(client => new Promise((resolve, reject) => {
+    client.once('connect', resolve);
+    client.once('connect_error', reject);
+  })));
+  const send = (client, data) => client.timeout(2000).emitWithAck(EVENTS.CHAT_SEND, data);
+  assert.equal((await send(clients[0], { scope: 'lobby', playerName: 'A', text: 'x'.repeat(301) })).ok, false);
+  assert.equal((await send(clients[0], { scope: 'lobby', playerName: 'A', text: 'a\u0000b' })).ok, false);
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await send(clients[1], { scope: 'lobby', playerName: 'B', text: 'Hallo ' + i })).ok, true);
+  }
+  assert.equal((await send(clients[1], { scope: 'lobby', playerName: 'B', text: 'Zu viel' })).ok, false);
+});

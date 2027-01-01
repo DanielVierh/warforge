@@ -742,6 +742,7 @@ class Renderer {
   setGame(g) {
     this.g = g;
     this.chunks.clear();
+    this.iconCache = {};
     if (!g) return;
     this.fogCanvas = document.createElement('canvas');
     this.fogCanvas.width = g.W; this.fogCanvas.height = g.H;
@@ -1091,7 +1092,7 @@ class Renderer {
       c.strokeStyle = 'rgba(255,255,255,0.35)'; c.setLineDash([5, 5]); c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(o.selection[0].x, o.selection[0].y); c.lineTo(r.x, r.y); c.stroke(); c.setLineDash([]);
       c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x, r.y - 24); c.stroke();
-      c.fillStyle = PLAYER_COLORS[0]; c.beginPath(); c.moveTo(r.x, r.y - 24); c.lineTo(r.x + 14, r.y - 19 + Math.sin(now * 5) * 1.5); c.lineTo(r.x, r.y - 14); c.fill();
+      c.fillStyle = g.players[0].color; c.beginPath(); c.moveTo(r.x, r.y - 24); c.lineTo(r.x + 14, r.y - 19 + Math.sin(now * 5) * 1.5); c.lineTo(r.x, r.y - 14); c.fill();
     }
     // Nebel
     this.drawFog(c);
@@ -1195,7 +1196,7 @@ class Renderer {
   drawBuildingEntity(c, b, now, o) {
     const g = this.g;
     const x = b.tx * TS, y = b.ty * TS, w = b.w * TS, h = b.h * TS;
-    const team = PLAYER_COLORS[b.owner];
+    const team = g.players[b.owner].color;
     const opt = { team, t: now + b.anim * 0.3, ang: b.ang, active: b.type === 'radar' ? this.g.players[b.owner].eff >= 0.5 : b.active, recoil: b.recoil };
     if (!b.built) {
       c.fillStyle = '#4b4a46'; c.fillRect(x, y, w, h);
@@ -1222,7 +1223,7 @@ class Renderer {
     if (b.flash > 0) { c.fillStyle = 'rgba(255,255,255,' + b.flash * 2 + ')'; c.fillRect(x, y - b.def.height, w, h + b.def.height); }
     const selected = o.selSet && o.selSet.has(b);
     if (selected) {
-      c.strokeStyle = b.owner === 0 ? '#58ff7a' : '#ff5a5a'; c.lineWidth = 2;
+      c.strokeStyle = !g.hostile(0, b.owner) ? '#58ff7a' : '#ff5a5a'; c.lineWidth = 2;
       const l = 10, rx = x - 2, ry = y - b.def.height - 2, rw = w + 4, rh = h + b.def.height + 4;
       c.beginPath();
       c.moveTo(rx, ry + l); c.lineTo(rx, ry); c.lineTo(rx + l, ry);
@@ -1250,13 +1251,13 @@ class Renderer {
   }
 
   drawUnitEntity(c, u, now, selected) {
-    const team = PLAYER_COLORS[u.owner];
+    const team = this.g.players[u.owner].color;
     const def = u.def;
     // Schatten
     c.fillStyle = 'rgba(0,0,0,0.25)';
     c.beginPath(); c.ellipse(u.x + 3, u.y + 4, def.r + (u.cls === 'veh' ? 6 : 1), def.r * 0.7 + (u.cls === 'veh' ? 3 : 0), 0, 0, TAU); c.fill();
     if (selected) {
-      c.strokeStyle = u.owner === 0 ? '#58ff7a' : '#ff5a5a'; c.lineWidth = 1.8;
+      c.strokeStyle = !this.g.hostile(0, u.owner) ? '#58ff7a' : '#ff5a5a'; c.lineWidth = 1.8;
       c.beginPath(); c.ellipse(u.x, u.y + 2, def.r + 5, (def.r + 5) * 0.75, 0, 0, TAU); c.stroke();
     }
     c.save();
@@ -1362,7 +1363,7 @@ class Renderer {
       c.fillRect(gx * TS, gy * TS, TS, TS);
     }
     c.globalAlpha = 0.55;
-    BLD_DRAW[pl.type](c, x, y, w, h, { team: PLAYER_COLORS[0], t: now, ang: -Math.PI / 2, active: false, recoil: 0 });
+    BLD_DRAW[pl.type](c, x, y, w, h, { team: this.g.players[0].color, t: now, ang: -Math.PI / 2, active: false, recoil: 0 });
     c.globalAlpha = 1;
     c.strokeStyle = pl.ok ? '#3dff72' : '#ff4040'; c.lineWidth = 2; c.strokeRect(x, y, w, h);
     const wp = def.w_;
@@ -1373,6 +1374,7 @@ class Renderer {
   iconFor(kind, type) {
     const key = kind + type;
     if (this.iconCache[key]) return this.iconCache[key];
+    const team = this.g ? this.g.players[0].color : PLAYER_COLORS[0];
     const cv = document.createElement('canvas'); cv.width = 56; cv.height = 56;
     const c = cv.getContext('2d');
     c.fillStyle = 'rgba(0,0,0,0.0)';
@@ -1380,7 +1382,7 @@ class Renderer {
       const d = BUILDINGS[type], w = d.w * TS, h = d.h * TS;
       const s = Math.min(50 / w, 50 / (h + d.height));
       c.translate(28, 28 + 2); c.scale(s, s); c.translate(-w / 2, -(h - d.height) / 2);
-      BLD_DRAW[type](c, 0, 0, w, h, { team: PLAYER_COLORS[0], t: 0.3, ang: -Math.PI / 2, active: true, recoil: 0 });
+      BLD_DRAW[type](c, 0, 0, w, h, { team, t: 0.3, ang: -Math.PI / 2, active: true, recoil: 0 });
     } else if (kind === 'a') {
       c.fillStyle = '#d5b75d'; c.fillRect(18, 12, 20, 32);
       c.beginPath(); c.moveTo(18, 12); c.lineTo(28, 3); c.lineTo(38, 12); c.fill();
@@ -1388,7 +1390,7 @@ class Renderer {
     } else {
       const d = UNITS[type];
       c.translate(28, 28); c.scale(1.5 * (d.cls === 'inf' ? 1.3 : 1), 1.5 * (d.cls === 'inf' ? 1.3 : 1)); c.rotate(-Math.PI / 2 + 0.5);
-      UNIT_DRAW[d.body](c, { team: PLAYER_COLORS[0], type, anim: 0, moving: false, recoil: 0, tdiff: 0, cargo: 0 });
+      UNIT_DRAW[d.body](c, { team, type, anim: 0, moving: false, recoil: 0, tdiff: 0, cargo: 0 });
     }
     return (this.iconCache[key] = cv.toDataURL());
   }
@@ -1426,7 +1428,7 @@ class Renderer {
     for (const b of g.buildings) {
       if (b.dead) continue;
       if (b.owner !== 0 && !b.seen) continue;
-      c.fillStyle = PLAYER_COLORS[b.owner]; c.fillRect(b.tx * TS * sx, b.ty * TS * sx, Math.max(2, b.w * TS * sx), Math.max(2, b.h * TS * sx));
+      c.fillStyle = g.players[b.owner].color; c.fillRect(b.tx * TS * sx, b.ty * TS * sx, Math.max(2, b.w * TS * sx), Math.max(2, b.h * TS * sx));
     }
     for (const u of g.units) {
       if (u.dead || u.inside) continue;
@@ -1439,7 +1441,7 @@ class Renderer {
         }
         if (!seen) continue;
       }
-      c.fillStyle = PLAYER_COLORS[u.owner]; blip(u, u.cls === 'veh');
+      c.fillStyle = g.players[u.owner].color; blip(u, u.cls === 'veh');
     }
     for (const n of g.map.nodes) {
       if (n.unlimited || n.amount > 0 || g.vis[Math.floor(n.y / TS) * g.W + Math.floor(n.x / TS)] === 0) continue;

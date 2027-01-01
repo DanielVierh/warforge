@@ -84,7 +84,7 @@ test('depleted deposits remain marked above mines and refineries and on the mini
   })));
   const g = {
     W, H: W, vis, map: { nodes }, buildings, units: [], decals: [], projectiles: [], markers: [],
-    players: [{ radar: false }]
+    players: [{ radar: false, color: PLAYER_COLORS[0] }]
   };
   const calls = [];
   const c = new Proxy({}, { get: (target, key) => target[key] || (() => {}), set: (target, key, value) => (target[key] = value, true) });

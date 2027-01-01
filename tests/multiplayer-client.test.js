@@ -48,3 +48,22 @@ test('remote command failures are reported without changing the displayed game s
   assert.equal(messages[0].text, 'Abgelehnt');
   assert.equal(messages[0].kind, 'danger');
 });
+
+test('large team views treat allies as friendly and render each combat effect once', () => {
+  const players = Array.from({ length: 6 }, (_, i) => ({ name: 'Spieler ' + i, team: i % 2 }));
+  const server = new MultiplayerGame(players, 42);
+  const unit = server.units.find(u => u.owner === 0 && u.type === 'rifle');
+  const enemy = server.units.find(u => u.owner === 1 && u.type === 'rifle');
+  server.fireWeapon(unit, enemy, unit.def.w);
+  const state = server.snapshot(0, true);
+  const game = new RemoteGame(state, async () => ({ ok: true }));
+  assert.equal(game.W, 128);
+  assert.equal(game.hostile(0, 2), false);
+  assert.equal(game.hostile(0, 1), true);
+  assert.ok(game.particles.length > 0);
+  const count = game.particles.length;
+  game.applySnapshot(state);
+  assert.equal(game.particles.length, count);
+  game.animate(2);
+  assert.equal(game.particles.length, 0);
+});

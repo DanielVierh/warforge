@@ -179,6 +179,12 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 .lobby-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
 .lobby-row span { min-width: 0; overflow-wrap: anywhere; }
 .lobby-row button { flex: none; }
+.lobby-chat-messages, #mp-chat-messages { height: 110px; overflow-y: auto; overflow-wrap: anywhere; background: #0005; padding: 5px; }
+.lobby-chat-form, #mp-chat-form { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; }
+.lobby-chat-form input, #mp-chat-form input { flex: 1 1 140px; min-width: 0; color: var(--txt); background: #111a0e; border: 1px solid var(--line); padding: 6px; }
+#hud > #mp-chat { right: 12px; top: calc(var(--th) + 10px); width: min(360px, 94vw); z-index: 12; padding: 8px; background: #151b12; border: 1px solid var(--line); border-radius: 5px; }
+.mp-chat-header { display: flex; justify-content: space-between; gap: 8px; }
+#mp-chat button, #mp-chat select { color: var(--txt); background: #2b3a22; border: 1px solid var(--line); padding: 5px; }
 
 /* Forschung */
 .tech-panel { display: flex; flex-direction: column; overflow: hidden; }
@@ -210,6 +216,8 @@ table.stats td:last-child { text-align: right; color: #fff; font-weight: 600; }
 @media (max-width: 900px) {
   #rightpanel { display: none; } #bottompanel { right: 0; } :root { --rw: 0px; }
   #modeinfo { display: none; }
+  #topbar { overflow-x: auto; }
+  #topbar .tbtn { flex: none; }
 }
 
 #touchbar { display: none; }
@@ -220,6 +228,7 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui #topbar {
   height: var(--th); padding: env(safe-area-inset-top, 0px) max(4px, env(safe-area-inset-right, 0px)) 3px max(4px, env(safe-area-inset-left, 0px));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(30px, 1fr)); gap: 2px;
+  overflow: visible;
 }
 .touch-ui #topbar .spacer, .touch-ui #modeinfo, .touch-ui #res-pop { display: none; }
 .touch-ui .res { min-width: 0; height: 100%; padding: 2px 4px; gap: 3px; overflow: hidden; }
@@ -233,6 +242,7 @@ canvas#game, #minimap { touch-action: none; }
 .touch-ui #leftpanel.mobile-closed { display: none; }
 .touch-ui #baseinfo { display: none; }
 .touch-ui #rightpanel { display: none; }
+.touch-ui #btn-mp-chat { display: none; }
 .touch-ui #rightpanel.mobile-open {
   display: block; top: var(--th); bottom: var(--bh); width: min(260px, 75vw);
   right: env(safe-area-inset-right, 0px); z-index: 8;

@@ -49,7 +49,7 @@ class Game {
     this.cfg = cfg;
     this.time = 0; this.nextId = 1;
     this.mission = cfg.mission ? MISSIONS.find(m => m.id === cfg.mission) : null;
-    this.map = new GameMap(MAP_SIZES[cfg.size], cfg.seed, 4, cfg.resources);
+    this.map = new GameMap(MAP_SIZES[cfg.size], cfg.seed, cfg.starts || 4, cfg.resources);
     this.W = this.map.W; this.H = this.map.H;
     this.units = []; this.buildings = []; this.byId = new Map();
     this.projectiles = []; this.particles = []; this.decals = []; this.markers = [];
@@ -70,7 +70,7 @@ class Game {
   /* ---------- Aufbau ---------- */
   makePlayer(id, startIndex, res) {
     return {
-      id, name: PLAYER_NAMES[id] || ('KI ' + id), color: PLAYER_COLORS[id % 4], startIndex,
+      id, name: PLAYER_NAMES[id] || ('KI ' + id), color: PLAYER_COLORS[id % PLAYER_COLORS.length], startIndex,
       res: { metal: res.metal, oil: res.oil, money: res.money }, ammo: 0, techs: {}, research: null,
       mods: { dmg: 0, armor: 0, prod: 1, eco: 1, bhp: 1, pop: 0 },
       powerProd: 0, powerCons: 0, eff: 1, pop: 0, alive: true, ai: null, isWave: false,
@@ -517,6 +517,7 @@ class Game {
   kill(e, killer) {
     if (e.dead) return;
     e.dead = true;
+    if (this.multiplayer && this.hooks.effect) this.hooks.effect({ kind: 'death', x: e.x, y: e.y, big: e.kind === 'building' || e.cls === 'veh' || e.cls === 'air' });
     const p = this.players[e.owner];
     p.stats.lost++;
     if (killer && killer.owner !== undefined && killer.owner !== e.owner) {
@@ -1039,9 +1040,11 @@ class Game {
     const off = (src.kind === 'unit' ? src.r : src.r * 0.6) + 4;
     const mx = src.x + Math.cos(a) * off, my = src.y + Math.sin(a) * off;
     src.recoil = 1;
+    if (this.multiplayer && this.hooks.effect) this.hooks.effect({ kind: 'muzzle', x: mx, y: my, angle: a, sound: w.sfx });
     this.hooks.sfx(w.sfx, src.x, src.y);
     if (w.proj === 'sniper') {
       this.damage(t, dmg, w.type, src);
+      if (this.multiplayer && this.hooks.effect) this.hooks.effect({ kind: 'impact', x: t.x, y: t.y, big: false });
       this.fxMuzzle(mx, my, a, 7);
       this.addP({ k: 'tracer', x: mx, y: my, vx: t.x - mx, vy: t.y - my, life: 0.12, max: 0.12, size: 1.5, col: '#fff', z: 0 });
       this.fxHit(t.x, t.y, false);
@@ -1101,6 +1104,7 @@ class Game {
 
   impact(pr, x, y, target) {
     const big = pr.splash > 0 || pr.kind === 'rocket';
+    if (this.multiplayer && this.hooks.effect) this.hooks.effect({ kind: 'impact', x, y, big });
     if (pr.splash > 0) {
       this.fxExplosion(x, y, pr.kind === 'artillery' ? 1.1 : 0.55);
       this.hooks.sfx(pr.kind === 'artillery' ? 'explode' : 'hit_big', x, y);

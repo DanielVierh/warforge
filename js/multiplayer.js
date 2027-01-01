@@ -6,7 +6,7 @@ class MultiplayerLobby {
     this.screen = ui.$('scr-multiplayer');
     this.screen.innerHTML = `<div class="panel lobby-panel">
       <h2>Multiplayer-Lobby</h2>
-      <p class="lobby-notice">Jeder gegen jeden · zwei bis vier Spieler</p>
+      <p class="lobby-notice">Jeder gegen jeden oder Teams · zwei bis sechs Spieler</p>
       <p id="lobby-status" role="status" aria-live="polite"></p>
       <div id="lobby-list-view">
         <label for="lobby-player">Spielername</label>
@@ -18,7 +18,9 @@ class MultiplayerLobby {
           <label for="lobby-room-name">Raumname</label>
           <input id="lobby-room-name" maxlength="32" value="WARFORGE">
           <label for="lobby-capacity">Spielerzahl</label>
-          <select id="lobby-capacity"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          <select id="lobby-capacity"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+          <label for="lobby-mode">Modus</label>
+          <select id="lobby-mode"><option value="ffa">Jeder gegen jeden</option><option value="teams">Teams</option></select>
           <label><input id="lobby-private" type="checkbox"> Privater Raum</label>
           <button id="lobby-create" class="btn small lobby-action">Raum erstellen</button>
         </div>
@@ -33,12 +35,19 @@ class MultiplayerLobby {
         <h3 id="lobby-room-title"></h3>
         <p>Raumcode: <strong id="lobby-room-code"></strong></p>
         <div id="lobby-players"></div>
+        <p id="lobby-team-status" class="lobby-notice"></p>
         <div class="btnrow">
           <button id="lobby-ready" class="btn small lobby-action"></button>
           <button id="lobby-start" class="btn small lobby-action hidden">Spiel starten</button>
           <button id="lobby-leave" class="btn small sec lobby-action">Raum verlassen</button>
         </div>
       </div>
+      <h3>Chat</h3>
+      <div id="lobby-chat-messages" class="lobby-chat-messages" aria-live="polite"></div>
+      <form id="lobby-chat-form" class="lobby-chat-form">
+        <input id="lobby-chat-input" maxlength="300" aria-label="Chatnachricht" autocomplete="off">
+        <button type="submit" class="btn small lobby-action">Senden</button>
+      </form>
       <div class="btnrow">
         <button id="lobby-reconnect" class="btn small lobby-action hidden">Erneut verbinden</button>
         <button id="lobby-back" class="btn small sec">Zurück</button>
@@ -62,6 +71,15 @@ class MultiplayerLobby {
     this.$('lobby-ready').onclick = () => this.toggleReady();
     this.$('lobby-start').onclick = () => this.request(MULTIPLAYER_EVENTS.START, {});
     this.$('lobby-leave').onclick = () => this.leave();
+    this.$('lobby-chat-form').onsubmit = e => { e.preventDefault(); this.sendChat(this.room ? 'room' : 'lobby', this.$('lobby-chat-input')); };
+    const gameChat = ui.$('mp-chat');
+    ui.$('btn-mp-chat').onclick = () => gameChat.classList.toggle('hidden');
+    ui.$('touch-chat').onclick = () => gameChat.classList.toggle('hidden');
+    ui.$('mp-chat-close').onclick = () => gameChat.classList.add('hidden');
+    ui.$('mp-chat-form').onsubmit = e => {
+      e.preventDefault();
+      this.sendChat(ui.$('mp-chat-scope').value, ui.$('mp-chat-input'));
+    };
   }
 
   async open() {
@@ -160,6 +178,9 @@ class MultiplayerLobby {
     socket.on(MULTIPLAYER_EVENTS.GAME_STATE, data => {
       if (this.socket === socket) this.receiveDelta(data);
     });
+    socket.on(MULTIPLAYER_EVENTS.CHAT_MESSAGE, message => {
+      if (this.socket === socket) this.appendChat(message);
+    });
     this.status('Verbindung wird hergestellt …');
     this.render();
     socket.connect();
@@ -183,6 +204,7 @@ class MultiplayerLobby {
     this.game = null;
     this.token = null;
     this.state = null;
+    this.ui.$('mp-chat').classList.add('hidden');
     this.generation++;
     const socket = this.socket;
     this.socket = null;
@@ -199,6 +221,7 @@ class MultiplayerLobby {
     this.sequence = data.sequence;
     this.state = data.state;
     this.nextCommandId = 0;
+    this.ui.$('mp-chat-messages').replaceChildren();
     this.game = new RemoteGame(this.state, command => this.sendCommand(command));
     this.ui.app.lastCfg = { mode: 'multiplayer', difficulty: 'medium' };
     this.ui.app.attach(this.game);
@@ -279,12 +302,15 @@ class MultiplayerLobby {
     return result.ok ? result : { ok: false, reason: result.error };
   }
 
-  status(text) { this.$('lobby-status').textContent = text; }
+  status(text) {
+    if (this.game && this.ui.app.game === this.game) this.ui.error(text);
+    else this.$('lobby-status').textContent = text;
+  }
 
   async request(event, data) {
     const socket = this.socket;
     if (!socket || !socket.connected) { this.status('Keine Verbindung zum Server.'); return null; }
-    if (this.busy) return null;
+    if (this.busy) { this.status('Bitte warten: Eine Anfrage läuft bereits.'); return null; }
     this.busy = true;
     this.render();
     let result;
@@ -306,11 +332,16 @@ class MultiplayerLobby {
   }
 
   async create() {
+    if (this.$('lobby-mode').value === 'teams' && Number(this.$('lobby-capacity').value) % 2 !== 0) {
+      this.status('Für Teams bitte 2, 4 oder 6 Spieler wählen.');
+      return;
+    }
     const result = await this.request(MULTIPLAYER_EVENTS.CREATE, {
       name: this.$('lobby-room-name').value.trim(),
       playerName: this.$('lobby-player').value.trim(),
       private: this.$('lobby-private').checked,
-      maxPlayers: Number(this.$('lobby-capacity').value)
+      maxPlayers: Number(this.$('lobby-capacity').value),
+      mode: this.$('lobby-mode').value
     });
     if (result) { this.room = result.room; this.status('Raum erstellt.'); this.render(); }
   }
@@ -339,6 +370,27 @@ class MultiplayerLobby {
     if (result) this.status('Spieler entfernt.');
   }
 
+  async sendChat(scope, input) {
+    const result = await this.request(MULTIPLAYER_EVENTS.CHAT_SEND, {
+      scope, text: input.value, playerName: this.$('lobby-player').value.trim()
+    });
+    if (result) input.value = '';
+  }
+
+  appendChat(message) {
+    const target = message.scope === 'game' || message.scope === 'team'
+      ? this.ui.$('mp-chat-messages') : this.$('lobby-chat-messages');
+    const line = document.createElement('div');
+    const time = new Date(message.time).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const name = document.createElement('span');
+    name.textContent = message.name;
+    if (typeof message.color === 'string' && /^#[0-9a-f]{6}$/i.test(message.color)) name.style.color = message.color;
+    line.append(document.createTextNode('[' + time + '] ' + (message.scope === 'team' ? '[Team] ' : '')), name, document.createTextNode(': ' + message.text));
+    target.appendChild(line);
+    while (target.children.length > 100) target.firstElementChild.remove();
+    target.scrollTop = target.scrollHeight;
+  }
+
   render() {
     const connected = !!(this.socket && this.socket.connected);
     this.$('lobby-list-view').classList.toggle('hidden', !!this.room);
@@ -357,7 +409,7 @@ class MultiplayerLobby {
       const row = document.createElement('div');
       row.className = 'lobby-row';
       const label = document.createElement('span');
-      label.textContent = room.name + ' (' + room.players.length + '/' + room.maxPlayers + ')';
+      label.textContent = room.name + ' (' + room.players.length + '/' + room.maxPlayers + ') · ' + (room.mode === 'teams' ? 'Teams' : 'Jeder gegen jeden');
       const join = document.createElement('button');
       join.className = 'btn small';
       join.textContent = 'Beitreten';
@@ -377,6 +429,20 @@ class MultiplayerLobby {
       const label = document.createElement('span');
       label.textContent = player.name + (player.id === this.room.host ? ' (Host)' : '') + (player.ready ? ' – Bereit' : ' – Nicht bereit');
       row.appendChild(label);
+      if (this.room.mode === 'teams' && (player.id === this.socket.id || this.socket.id === this.room.host)) {
+        const team = document.createElement('select');
+        team.setAttribute('aria-label', 'Team für ' + player.name);
+        for (const [value, name] of [[0, 'Blau'], [1, 'Rot']]) {
+          const option = document.createElement('option');
+          option.value = String(value); option.textContent = name; option.selected = player.team === value;
+          team.appendChild(option);
+        }
+        team.disabled = this.busy || !connected;
+        team.onchange = () => this.request(MULTIPLAYER_EVENTS.TEAM, { playerId: player.id, team: Number(team.value) });
+        row.appendChild(team);
+      } else if (this.room.mode === 'teams') {
+        label.textContent += player.team === 0 ? ' · Blau' : ' · Rot';
+      }
       if (this.socket.id === this.room.host && player.id !== this.socket.id) {
         const kick = document.createElement('button');
         kick.className = 'btn small sec';
@@ -391,6 +457,9 @@ class MultiplayerLobby {
     this.$('lobby-ready').textContent = own && own.ready ? 'Nicht bereit' : 'Bereit';
     const start = this.$('lobby-start');
     start.classList.toggle('hidden', this.socket.id !== this.room.host);
-    start.disabled = !connected || this.busy || this.room.players.length < 2 || this.room.players.some(p => !p.ready);
+    const balanced = this.room.mode !== 'teams' || (this.room.players.length === this.room.maxPlayers &&
+      this.room.players.filter(p => p.team === 0).length === this.room.maxPlayers / 2);
+    this.$('lobby-team-status').textContent = balanced ? '' : 'Für den Start müssen zwei gleich große Teams den Raum füllen.';
+    start.disabled = !connected || this.busy || this.room.players.length < 2 || this.room.players.some(p => !p.ready) || !balanced;
   }
 }

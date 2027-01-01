@@ -431,6 +431,7 @@ class UI {
     const cfg = app.lastCfg;
     let extra = '';
     if (cfg.mode === 'survival') extra = `<tr><td>Überstandene Wellen</td><td>${Math.max(0, g.wave.n - 1)}</td></tr>`;
+    if (cfg.mode === 'multiplayer') extra = `<tr><td>Sieger</td><td id="mp-result-winner"></td></tr><tr><td>Verlierer</td><td id="mp-result-losers"></td></tr>`;
     const stats = `<table class="stats">
       <tr><td>Spielzeit</td><td>${fmtTime(g.time)}</td></tr>${extra}
       <tr><td>Zerstörte Einheiten</td><td>${p.stats.kills}</td></tr>
@@ -445,6 +446,11 @@ class UI {
     if (cfg.mode === 'campaign' && win && MISSIONS.findIndex(m => m.id === cfg.mission) + 1 < MISSIONS.length) btns = `<button class="btn" data-act="next">Nächste Mission</button>` + btns;
     this.$('scr-result').innerHTML = `<div class="panel" style="min-width:440px"><div class="big-result ${win ? 'win' : result === 'draw' ? '' : 'lose'}" style="${cfg.mode === 'survival' ? 'font-size:30px;letter-spacing:3px' : ''}">${title}</div>${stats}
       <div class="btnrow">${btns}<button class="btn sec" data-act="quit">Hauptmenü</button></div></div>`;
+    if (cfg.mode === 'multiplayer') {
+      const winner = g.result && g.result.winningTeam;
+      this.$('mp-result-winner').textContent = winner == null ? 'Unentschieden' : g.players.filter(q => q.team === winner).map(q => q.name).join(', ');
+      this.$('mp-result-losers').textContent = winner == null ? '–' : g.players.filter(q => q.team !== winner).map(q => q.name).join(', ');
+    }
     this.show(null); this.overlay('result');
     this.app.audio.play(win ? 'victory' : 'defeat');
   }
@@ -591,7 +597,7 @@ class UI {
       if (!this.cmd && this.ownUnits().length && e.target === cv) {
         const w = this.app.renderer.toWorld(e.clientX, e.clientY);
         const h = this.pick(w.x, w.y);
-        if (h && h.owner !== 0) cv.style.cursor = 'crosshair';
+        if (h && this.app.game.hostile(0, h.owner)) cv.style.cursor = 'crosshair';
       }
     }
   }
@@ -867,7 +873,7 @@ class UI {
       }
     }
     const cfg = this.app.lastCfg;
-    $('modeinfo').textContent = cfg.mode === 'multiplayer' ? 'MULTIPLAYER · ' + (g.players.length - 1) + ' Gegner' : cfg.mode === 'survival' ? 'ÜBERLEBEN · Welle ' + g.wave.n : cfg.mode === 'campaign' ? g.mission.name.split(':')[0] : DIFFICULTY[cfg.difficulty].name + ' · ' + (g.players.length - 1) + ' Gegner';
+    $('modeinfo').textContent = cfg.mode === 'multiplayer' ? 'MULTIPLAYER · ' + g.players.filter(q => g.hostile(0, q.id)).length + ' Gegner' : cfg.mode === 'survival' ? 'ÜBERLEBEN · Welle ' + g.wave.n : cfg.mode === 'campaign' ? g.mission.name.split(':')[0] : DIFFICULTY[cfg.difficulty].name + ' · ' + (g.players.length - 1) + ' Gegner';
     this.updateObjectives();
     this.updateRightPanel();
     this.updateBaseInfo();
@@ -975,7 +981,7 @@ class UI {
       (g.protectionRemaining() > 0 ? row('Schutzzeit', fmtTime(Math.ceil(g.protectionRemaining()))) : '') +
       ((p.counts.ammo_factory || p.counts.artillery_post || p.ammo) ? row('Munition', p.ammo) : '') +
       row('Forschungen', Object.keys(p.techs).length + '/' + Object.keys(TECHS).length) +
-      row('Feindl. Einheiten', g.units.filter(u => u.owner !== 0 && !u.dead && g.visibleTo(0, u)).length + ' sichtbar');
+      row('Feindl. Einheiten', g.units.filter(u => g.hostile(0, u.owner) && !u.dead && g.visibleTo(0, u)).length + ' sichtbar');
     if (html !== this.sigBase) { this.sigBase = html; this.$('baseinfo').innerHTML = html; }
   }
 
@@ -1025,7 +1031,7 @@ class UI {
   }
 
   updateSelInfo() {
-    const el = this.$('selinfo'), r = this.app.renderer;
+    const el = this.$('selinfo'), r = this.app.renderer, g = this.app.game;
     const sel = this.sel;
     let sig;
     if (!sel.length) sig = 'none:' + this.app.touchMode;
@@ -1038,7 +1044,7 @@ class UI {
       const e = sel[0];
       const f = clamp(e.hp / e.maxHp, 0, 1);
       const col = f > 0.6 ? '#46d65a' : f > 0.3 ? '#e8c32a' : '#e0432c';
-      const own = e.owner === 0 ? '' : ' <span style="color:#ff7a66">(Feind)</span>';
+      const own = e.owner === 0 ? '' : g.hostile(0, e.owner) ? ' <span style="color:#ff7a66">(Feind)</span>' : ' <span style="color:#80c8ff">(Verbündet)</span>';
       el.innerHTML = `<div class="head"><img src="${r.iconFor(e.kind === 'building' ? 'b' : 'u', e.type)}"><div><h3>${e.def.name}${own}</h3><div class="sub">${e.kind === 'building' ? (e.built ? 'Gebäude' : 'Im Bau ' + Math.floor(e.progress * 100) + ' %') : (e.cls === 'inf' ? 'Infanterie' : e.cls === 'air' ? 'Luftfahrzeug' : 'Fahrzeug')}</div></div></div>
         <div class="hp"><i style="width:${f * 100}%;background:${col}"></i></div><div class="sub" style="text-align:right;margin-top:-2px">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)} LP</div>
         <div class="stats">${this.unitStats(e).map(s => `<span>${s[0]}: <b>${s[1]}</b></span>`).join('')}</div>`;

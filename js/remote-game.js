@@ -2,7 +2,9 @@
 
 class RemoteGame extends Game {
   constructor(state, send) {
-    super({ mode: 'free', size: 'medium', seed: 1, enemies: 1, startIndex: 0, _loading: true });
+    const size = Object.keys(MAP_SIZES).find(key => MAP_SIZES[key] === state.map.width);
+    if (!size || state.map.width !== state.map.height) throw new Error('Nicht unterstützte Kartengröße');
+    super({ mode: 'free', size, seed: 1, enemies: 1, startIndex: 0, _loading: true });
     this.remote = true;
     this.send = send;
     this.cfg = { mode: 'multiplayer', protection: 0 };
@@ -10,6 +12,7 @@ class RemoteGame extends Game {
     this.units = [];
     this.buildings = [];
     this.byId = new Map();
+    this.lastEffectId = 0;
     this.applySnapshot(state);
   }
 
@@ -26,11 +29,13 @@ class RemoteGame extends Game {
       player.name = info.name;
       player.alive = info.alive;
       player.team = info.team;
+      player.color = info.color;
       if (i === 0) Object.assign(player, state.own);
       return player;
     });
     this.vis = Uint8Array.from(state.fog);
     this.radarContacts = state.radarContacts;
+    this.projectiles = state.projectiles.map(pr => ({ ...pr }));
     this.fogDirty = true;
     this.map.tiles.set(state.map.tiles.map(tile => tile < 0 ? T.ROCK : tile));
     this.map.occ.fill(0);
@@ -69,9 +74,30 @@ class RemoteGame extends Game {
     }
     for (const [id, entity] of previous) if (!next.has(id)) entity.dead = true;
     this.byId = next;
+    for (const effect of state.effects) {
+      if (effect.id <= this.lastEffectId) continue;
+      this.lastEffectId = effect.id;
+      if (effect.kind === 'muzzle') {
+        this.fxMuzzle(effect.x, effect.y, effect.angle, 10);
+        this.hooks.sfx(effect.sound, effect.x, effect.y);
+      } else if (effect.kind === 'impact') {
+        this.fxHit(effect.x, effect.y, effect.big);
+        if (effect.big) {
+          this.fxExplosion(effect.x, effect.y, 0.4);
+          this.hooks.sfx('hit_big', effect.x, effect.y);
+        }
+      } else if (effect.kind === 'death') {
+        if (effect.big) {
+          this.fxExplosion(effect.x, effect.y, 1);
+          this.hooks.sfx('explode', effect.x, effect.y);
+        }
+        else this.fxBlood(effect.x, effect.y);
+      }
+    }
   }
 
   animate(dt) {
+    this.updateParticles(dt);
     for (const u of this.units) {
       const dx = u.remoteX - u.x, dy = u.remoteY - u.y;
       u.moving = Math.hypot(dx, dy) > 0.5;
@@ -81,6 +107,9 @@ class RemoteGame extends Game {
       u.anim += dt;
     }
   }
+
+  hostile(a, b) { return a !== b && this.players[a].team !== this.players[b].team; }
+  visibleTo(owner, entity) { return !this.hostile(owner, entity.owner) || super.visibleTo(owner, entity); }
 
   canPlace(p, type, tx, ty) {
     const result = super.canPlace(p, type, tx, ty);
@@ -119,7 +148,7 @@ class RemoteGame extends Game {
 
   orderSmart(units, x, y, hit) {
     if (!units.length) return;
-    if (hit && hit.owner !== 0) { this.orderAttack(units, hit); return; }
+    if (hit && this.hostile(0, hit.owner)) { this.orderAttack(units, hit); return; }
     if (hit && hit.owner === 0 && hit.cargo && units.some(u => u.cls === 'inf')) {
       this.orderBoard(units.filter(u => u.cls === 'inf'), hit);
       const rest = units.filter(u => u.cls !== 'inf');

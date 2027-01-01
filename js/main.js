@@ -95,6 +95,9 @@ class App {
     this.resizeViewport();
     this.running = true; this.paused = false; this.speed = 1; this.acc = 0; this.ended = false;
     this.ui.$('btn-speed').disabled = !!g.remote;
+    this.ui.$('btn-mp-chat').classList.toggle('hidden', !g.remote);
+    this.ui.$('touch-chat').classList.toggle('hidden', !g.remote);
+    this.ui.$('mp-chat').classList.add('hidden');
     this.renderer.cam.zoom = 1.15;
     const hq = g.buildings.find(b => b.owner === 0 && b.type === 'hq');
     if (hq) this.renderer.centerOn(hq.x, hq.y + 40);

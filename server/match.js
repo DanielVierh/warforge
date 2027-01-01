@@ -1,41 +1,63 @@
 'use strict';
 
-const { Game, BUILDINGS, TECHS, PROD_LISTS, TS } = require('./game-core');
+const { Game, BUILDINGS, TECHS, PROD_LISTS, PLAYER_COLORS, TS } = require('./game-core');
 
 const has = (object, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(object, key);
 const rejected = () => ({ ok: false, reason: 'Ungültiger Befehl' });
 
 class MultiplayerGame extends Game {
   constructor(players, seed) {
-    if (!Array.isArray(players) || players.length < 2 || players.length > 4 ||
+    if (!Array.isArray(players) || players.length < 2 || players.length > 6 ||
         players.some(p => !p || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 32 ||
-          !Number.isInteger(p.team) || p.team < 0 || p.team > 3) ||
+          !Number.isInteger(p.team) || p.team < 0 || p.team > 5 ||
+          (p.startIndex !== undefined && (!Number.isInteger(p.startIndex) || p.startIndex < 0 || p.startIndex >= (players.length > 4 ? 6 : 4)))) ||
         !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new Error('Ungültige Spielerkonfiguration');
     }
     if (new Set(players.map(p => p.team)).size < 2) throw new Error('Mindestens zwei gegnerische Teams erforderlich');
-    super({ mode: 'free', size: 'medium', seed, enemies: 1, startIndex: 0, difficulty: 'medium', _loading: true });
+    const starts = players.map((p, i) => p.startIndex === undefined ? i : p.startIndex);
+    if (new Set(starts).size !== starts.length) throw new Error('Startplätze müssen eindeutig sein');
+    super({ mode: 'free', size: players.length > 4 ? 'large' : 'medium', starts: players.length > 4 ? 6 : 4, seed, enemies: 1, startIndex: 0, difficulty: 'medium', _loading: true });
     this.multiplayer = true;
     this.fx = false;
     this.players = players.map((info, id) => {
-      const player = this.makePlayer(id, id, { metal: 800, oil: 300, money: 600 });
+      const player = this.makePlayer(id, starts[id], { metal: 800, oil: 300, money: 600 });
       player.name = info.name;
       player.team = info.team;
+      player.color = PLAYER_COLORS[info.team];
       return player;
     });
     this.fogByTeam = new Map();
     this.knownBuildings = new Map();
     this.knownNodes = new Map();
+    this.effectsByTeam = new Map();
+    this.effectIds = new Map();
     for (const player of this.players) {
       if (!this.fogByTeam.has(player.team)) {
         this.fogByTeam.set(player.team, new Uint8Array(this.W * this.H));
         this.knownBuildings.set(player.team, new Map());
         this.knownNodes.set(player.team, new Map());
+        this.effectsByTeam.set(player.team, []);
+        this.effectIds.set(player.team, 0);
       }
       this.spawnBase(player);
     }
     this.refreshCounts();
     this.updateFog();
+    this.hooks.effect = effect => this.recordEffect(effect);
+  }
+
+  recordEffect(effect) {
+    const tx = Math.floor(effect.x / TS), ty = Math.floor(effect.y / TS);
+    if (!this.map.inBounds(tx, ty)) return;
+    for (const [team, fog] of this.fogByTeam) {
+      if (fog[ty * this.W + tx] !== 2) continue;
+      const effects = this.effectsByTeam.get(team);
+      const id = this.effectIds.get(team) + 1;
+      this.effectIds.set(team, id);
+      effects.push({ ...effect, id, time: this.time });
+      if (effects.length > 100) effects.shift();
+    }
   }
 
   hostile(a, b) {
@@ -221,15 +243,20 @@ class MultiplayerGame extends Game {
     const radarContacts = this.units.filter(u => !u.dead && !u.inside && this.hostile(playerId, u.owner) &&
       !this.visibleTo(playerId, u) && sensors.some(b => Math.hypot(b.x - u.x, b.y - u.y) < (b.type === 'radar' ? 76 : 38) * TS))
       .map(u => ({ x: u.x, y: u.y }));
+    const projectiles = this.projectiles.filter(pr => {
+      const tx = Math.floor(pr.x / TS), ty = Math.floor(pr.y / TS);
+      return this.map.inBounds(tx, ty) && fog[ty * this.W + tx] === 2;
+    }).map(pr => ({ kind: pr.kind, x: pr.x, y: pr.y, ang: pr.ang, h: pr.h }));
+    const effects = this.effectsByTeam.get(player.team).filter(effect => this.time - effect.time < 1).map(effect => ({ ...effect }));
     const snapshot = {
       time: this.time, playerId, over: this.over, result: this.result,
-      players: this.players.map(p => ({ id: p.id, name: p.name, team: p.team, alive: p.alive })),
+      players: this.players.map(p => ({ id: p.id, name: p.name, team: p.team, color: p.color, alive: p.alive })),
       own: { res: { ...player.res }, ammo: player.ammo, techs: { ...player.techs }, research: player.research && { ...player.research },
         powerProd: player.powerProd, powerCons: player.powerCons, pop: player.pop, radar: player.radar, eff: player.eff,
         counts: { ...player.counts }, countsAll: { ...player.countsAll }, mods: { ...player.mods },
         stats: { ...player.stats, trained: { ...player.stats.trained }, built: { ...player.stats.built } } },
       fog: Array.from(fog), nodes: [...nodes.values()].map(n => ({ ...n })),
-      units, radarContacts, buildings: [...ownBuildings, ...[...buildings.values()].map(b => ({ ...b }))]
+      units, radarContacts, projectiles, effects, buildings: [...ownBuildings, ...[...buildings.values()].map(b => ({ ...b }))]
     };
     if (includeMap) snapshot.map = { width: this.W, height: this.H, tiles: Array.from(this.map.tiles, (tile, i) => fog[i] === 0 ? -1 : tile) };
     return snapshot;

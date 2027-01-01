@@ -15,7 +15,10 @@ const MULTIPLAYER_EVENTS = Object.freeze({
   GAME_STATE: 'game:stateDelta',
   GAME_COMMAND: 'game:command',
   RESYNC: 'game:resync',
-  RECONNECT: 'reconnect:request'
+  RECONNECT: 'reconnect:request',
+  TEAM: 'room:teamChanged',
+  CHAT_SEND: 'chat:send',
+  CHAT_MESSAGE: 'chat:message'
 });
 
 if (typeof module !== 'undefined') module.exports = MULTIPLAYER_EVENTS;

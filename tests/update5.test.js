@@ -77,6 +77,20 @@ function tap(touch, x, y) {
   touch.up(event(1, x, y));
 }
 
+test('selection information distinguishes allied and hostile units', () => {
+  const { game, ui, renderer, $ } = harness();
+  renderer.iconFor = () => '';
+  const unit = game.spawnUnit('rifle', 1, 200, 200);
+  ui.sel = [unit];
+  game.hostile = () => false;
+  ui.updateSelInfo();
+  assert.match($('selinfo').innerHTML, /Verbündet/);
+  ui.sigSel = '';
+  game.hostile = () => true;
+  ui.updateSelInfo();
+  assert.match($('selinfo').innerHTML, /Feind/);
+});
+
 test('mobile command menu closes for valid construction but stays open on errors', () => {
   const { game, ui, $ } = harness();
   ui.updateSelInfo = () => {};

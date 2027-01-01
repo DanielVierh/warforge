@@ -1,7 +1,7 @@
 'use strict';
 /* Spieldaten: Einheiten, Gebäude, Forschung, Missionen, Schwierigkeitsgrade */
 
-const PLAYER_COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#a855f7'];
+const PLAYER_COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899'];
 const PLAYER_NAMES = ['Spieler', 'Gegner Rot', 'Gegner Gelb', 'Gegner Violett'];
 const POP_CAP = 100;
 

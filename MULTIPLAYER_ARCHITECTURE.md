@@ -2,8 +2,8 @@
 
 Stand: Serverfundament, Lobby und eine erste autoritative serverseitige
 Simulation mit sichtgefilterter Übertragung und Browser-Spielanbindung
-sind implementiert. Spielbar ist bisher Jeder gegen jeden mit zwei bis vier
-Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
+sind implementiert. Spielbar sind Jeder gegen jeden und Teams mit bis zu
+sechs Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
 
 ## Bestehendes Projekt
 
@@ -21,9 +21,8 @@ Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
   `startResearch`, `orderMove` und weitere sind Ausgangspunkte für serverseitig
   geprüfte Befehle, aber selbst keine vollständige Netzwerkvalidierung.
 - [js/map.js](js/map.js) erzeugt Terrain und Vorkommen aus einem Seed und
-  enthält Belegung und Wegfindung. `Game` fordert aktuell vier Startplätze an;
-  die Generierung und `START_FRACS` unterstützen höchstens vier. Für 3 gegen 3
-  sind neue, getestete Karten und mindestens sechs gültige Startplätze nötig.
+  enthält Belegung und Wegfindung. Für fünf bis sechs Spieler werden sechs
+  Startplätze auf einer großen Karte erzeugt.
   Aktuell gibt es drei Kartengrößen und generierte Karten, keine auswählbaren
   benannten Desert-/Forest-Karten.
 - [js/ai.js](js/ai.js) steuert Bau, Produktion, Forschung und Angriffe über
@@ -107,15 +106,13 @@ Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
   konsequent an dieselben Team-/Friendly-Fire-Regeln angebunden. Sieg und
   Niederlage werden pro Spieler und Team statt ausschließlich für Spieler 0
   ermittelt.
-- Für 1 gegen 1, 2 gegen 2, 3 gegen 3 und Jeder-gegen-jeden sind Anzahl und
-  Anordnung der Startplätze sowie unterscheidbare Farben zu erweitern. Bis
-  Karten mit sechs fairen, funktionsfähigen Startpositionen tatsächlich
-  getestet sind, darf der Server solche Räume nicht als spielbar anbieten.
-- Sicht wird serverseitig pro Spieler bzw. Team berechnet. Aktuell gibt
-  `visibleTo()` für Besitzer ungleich 0 immer `true` zurück; das ist für
-  Mehrspieler und die Validierung von Angriffen nicht verwendbar. Die
-  bestehende Radaraufklärung muss ebenfalls in ein serverseitiges,
-  empfängerspezifisches Sichtmodell übergehen.
+- Für 1 gegen 1, 2 gegen 2, 3 gegen 3 und Jeder-gegen-jeden sind Startplätze
+  und Farben vorhanden. Grundlegende Abstände und Vorkommen wurden für
+  mehrere Seeds geprüft; eine umfassende Fairness- und Lastmessung ist offen.
+- Sicht wird serverseitig pro Team berechnet. Die Einzelspieler-Methode
+  `visibleTo()` behandelt weiterhin nur Spieler 0 eingeschränkt;
+  `MultiplayerGame` überschreibt sie für alle Spieler. Radar-Kontakte werden
+  empfängerspezifisch und ohne Identitäten übertragen.
 - Pro Empfänger werden nur erlaubte Objekte und Felder übertragen. Eigene
   Einheiten und private Ressourcen sind sichtbar; gegnerische Einheiten
   außerhalb der zulässigen Sicht werden nicht gesendet. Radar-Kontakte
@@ -196,30 +193,30 @@ Spielern. Der folgende Zielentwurf beschreibt auch noch offene Arbeiten.
    implementieren und mit unabhängigen Socket.IO-Clients testen. Die
    grundlegenden Serverereignisse und die Lobby-Oberfläche sind implementiert.
    Sie wurden mit Node-Clients und zwei Browsern geprüft.
-4. **Raumeinstellungen:** Teams, Karten, sechs Startplätze, Farben,
-   Ressourcen, Geschwindigkeit und optionale KI validieren; Startbedingungen
-   und responsive Desktop-/Touch-Lobby testen.
+4. **Raumeinstellungen:** Teams, sechs Startplätze, Farben und
+   Startbedingungen sind implementiert; Kartenwahl, Ressourcen,
+   Geschwindigkeit und optionale KI fehlen.
 5. **Autoritative Simulation:** Serverseitiges Starten und Ticksteuerung
    sowie Trennung von lokalem und Remote-Spielmodus. Der Server startet
-   derzeit Partien mit zwei bis vier Spielern als Jeder-gegen-jeden;
+   derzeit Partien mit zwei bis sechs Spielern als Jeder-gegen-jeden oder Teams;
    der Browser zeigt den gefilterten Zustand und sendet Befehle.
 6. **Synchronisierung:** Snapshots, feldbasierte Deltas, Sequenzen und
    Wiederanfrage sind serverseitig implementiert und mit Socket.IO-Clients
    geprüft. Das Browser-Ansichtsmodell interpoliert Einheitenpositionen;
-   Protokollversionierung und die Synchronisierung von Effekten fehlen.
+   sichtgefilterte Geschosse und Kampfeffekte werden übertragen.
+   Protokollversionierung fehlt.
 7. **Befehle und Regeln:** Sämtliche vorhandenen Eingabepfade auf den
    Adapter umstellen und die serverseitige Befehlsvalidierung für Bau,
    Wirtschaft, Produktion, Forschung, Kampf, Flugzeuge und Transport testen.
 8. **Teams und Fog of War:** Sicht pro Empfänger, verbündete Sicht und
-   Teamende sind im Spielkern implementiert; die Lobby bietet aktuell nur
-   Jeder-gegen-jeden. Radar-Kontakte werden ohne Identitäten übertragen;
+   Teamende sind im Spielkern und der Lobby implementiert. Radar-Kontakte werden ohne Identitäten übertragen;
    umfassende Prüfungen der Netzwerk-Payloads auf Informationslecks fehlen.
 9. **Wiederverbindung:** Slotreservierung für 60 Sekunden, Token-Rotation
    und erneuter Snapshot sind serverseitig implementiert und mit
    Socket.IO-Clients und einem Browser geprüft. Das Neuladen des Tabs wird
    dabei nicht unterstützt.
-10. **Chat und Ergebnisse:** Lobby-, Raum- und Teamchat, Statistiken,
-    Spielende und erneuten Start implementieren und testen.
+10. **Chat und Ergebnisse:** Lobby-, Raum-, Spiel- und Teamchat sowie
+    Ergebnisanzeige sind implementiert; ein erneuter Start aus dem Raum fehlt.
 11. **Absicherung:** Rechte, manipulierte Nachrichten, Ressourcenlimits,
     Chat-Injection, Rate-Limits und Informationslecks systematisch prüfen.
 12. **End-to-End und Optimierung:** Mindestens zwei unabhängige Browser
@@ -237,8 +234,8 @@ abgeschlossen.
 
 - Deployment/Hosting und erreichbare öffentliche Serveradresse für echte
   Internetpartien; ein lokaler Entwicklungsserver genügt dafür nicht.
-- Exakte Raum- und Wiederverbindungsfristen, Umgang mit endgültigem
-  Verbindungsverlust und ob ein ungleich besetztes Teamspiel zulässig ist.
+- Exakte Raum- und Wiederverbindungsfristen sowie Umgang mit endgültigem
+  Verbindungsverlust; derzeit werden nur gleich große Teams gestartet.
 - Konkrete Kartenauswahl und Fairnesskriterien für sechs Startplätze sowie
   welche KI-Konfigurationen im Multiplayer unterstützt werden.
 - Ob Friendly Fire und gemeinsame Teamsicht konfigurierbar sind und welche

@@ -70,13 +70,15 @@ class GameMap {
       this.tiles[y * W + x] = t;
     }
     // Startpositionen
-    for (let i = 0; i < Math.min(4, Math.max(numStarts, 4)); i++) {
-      const f = START_FRACS[i];
+    const fractions = numStarts > 4
+      ? [[0.17, 0.17], [0.17, 0.83], [0.5, 0.17], [0.5, 0.83], [0.83, 0.17], [0.83, 0.83]]
+      : START_FRACS;
+    for (const f of fractions) {
       this.starts.push({ tx: Math.round(f[0] * W), ty: Math.round(f[1] * H) });
     }
     for (const s of this.starts) this.clearCircle(s.tx, s.ty, 12, rng);
     // Straßen zwischen allen Startpositionen
-    const order = [0, 1, 2, 3];
+    const order = this.starts.map((_, i) => i);
     for (let i = 1; i < order.length; i++) {
       const a = this.starts[order[i]];
       let best = null, bd = 1e9;

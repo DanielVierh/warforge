@@ -3,13 +3,14 @@
 const { randomBytes } = require('node:crypto');
 const EVENTS = require('../js/multiplayer-events');
 const { MultiplayerGame } = require('./match');
+const { PLAYER_COLORS } = require('./game-core');
 
 function installLobby(io) {
   const rooms = new Map();
   const members = new Map();
   const tokens = new Map();
   const maxRooms = 100;
-  const maxPlayers = 4;
+  const maxPlayers = 6;
   let closing = false;
 
   function publicRoom(room) {
@@ -18,9 +19,10 @@ function installLobby(io) {
       name: room.name,
       private: room.private,
       maxPlayers: room.maxPlayers,
+      mode: room.mode,
       status: room.status,
       host: room.host,
-      players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, ready: p.ready, connected: p.connected !== false }))
+      players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, ready: p.ready, connected: p.connected !== false }))
     };
   }
 
@@ -97,6 +99,7 @@ function installLobby(io) {
 
   io.on('connection', socket => {
     let requests = 0, resetAt = Date.now() + 10000;
+    let chatCount = 0, chatResetAt = Date.now() + 10000;
     const handle = (event, fn) => socket.on(event, (payload, reply) => {
       if (typeof reply !== 'function') return;
       const now = Date.now();
@@ -108,15 +111,17 @@ function installLobby(io) {
     handle(EVENTS.LIST, () => ({ ok: true, rooms: [...rooms.values()].filter(r => !r.private && r.status === 'open').map(publicRoom) }));
     handle(EVENTS.CREATE, data => {
       if (members.has(socket.id)) return { ok: false, error: 'Bereits in einem Raum' };
+      const mode = data && data.mode === undefined ? 'ffa' : data && data.mode;
       if (!data || !validName(data.name) || !validName(data.playerName) ||
           typeof data.private !== 'boolean' || !Number.isInteger(data.maxPlayers) ||
-          data.maxPlayers < 2 || data.maxPlayers > maxPlayers) return { ok: false, error: 'Ungültige Raumeinstellungen' };
+          data.maxPlayers < 2 || data.maxPlayers > maxPlayers || !['ffa', 'teams'].includes(mode) ||
+          (mode === 'teams' && data.maxPlayers % 2 !== 0)) return { ok: false, error: 'Ungültige Raumeinstellungen' };
       if (rooms.size >= maxRooms) return { ok: false, error: 'Raumlimit erreicht' };
       const room = {
         code: issueCode(), name: data.name.trim(), private: data.private,
-        maxPlayers: data.maxPlayers, host: socket.id, status: 'open', players: new Map()
+        maxPlayers: data.maxPlayers, mode, host: socket.id, status: 'open', players: new Map()
       };
-      room.players.set(socket.id, { id: socket.id, name: data.playerName.trim(), ready: false });
+      room.players.set(socket.id, { id: socket.id, name: data.playerName.trim(), team: 0, ready: false });
       rooms.set(room.code, room);
       members.set(socket.id, room);
       socket.join(room.code);
@@ -133,7 +138,9 @@ function installLobby(io) {
       if (room.status !== 'open') return { ok: false, error: 'Raum ist nicht offen' };
       if (room.players.size >= room.maxPlayers) return { ok: false, error: 'Raum ist voll' };
       for (const player of room.players.values()) player.ready = false;
-      room.players.set(socket.id, { id: socket.id, name: data.playerName.trim(), ready: false });
+      const team = [...room.players.values()].filter(p => p.team === 0).length <=
+        [...room.players.values()].filter(p => p.team === 1).length ? 0 : 1;
+      room.players.set(socket.id, { id: socket.id, name: data.playerName.trim(), team, ready: false });
       members.set(socket.id, room);
       socket.join(room.code);
       update(room);
@@ -161,6 +168,53 @@ function installLobby(io) {
       leave(target);
       return { ok: true };
     });
+    handle(EVENTS.TEAM, data => {
+      const room = members.get(socket.id);
+      if (!room || room.status !== 'open' || room.mode !== 'teams' ||
+          !data || !Number.isInteger(data.team) || ![0, 1].includes(data.team)) return { ok: false, error: 'Ungültige Teamauswahl' };
+      const id = data.playerId === undefined ? socket.id : data.playerId;
+      if ((id !== socket.id && room.host !== socket.id) || !room.players.has(id)) return { ok: false, error: 'Keine Berechtigung' };
+      if (room.players.get(id).team !== data.team) {
+        room.players.get(id).team = data.team;
+        for (const player of room.players.values()) player.ready = false;
+        update(room);
+      }
+      return { ok: true, room: publicRoom(room) };
+    });
+    handle(EVENTS.CHAT_SEND, data => {
+      const now = Date.now();
+      if (now >= chatResetAt) { chatCount = 0; chatResetAt = now + 10000; }
+      if (++chatCount > 5) return { ok: false, error: 'Zu viele Chatnachrichten' };
+      if (!data || typeof data.text !== 'string' || !data.text.trim() || data.text.length > 300 ||
+          /[\u0000-\u001f\u007f]/.test(data.text) || !['lobby', 'room', 'game', 'team'].includes(data.scope)) {
+        return { ok: false, error: 'Ungültige Chatnachricht' };
+      }
+      const room = members.get(socket.id);
+      let name, recipients, color = null;
+      if (data.scope === 'lobby') {
+        if (room || !validName(data.playerName)) return { ok: false, error: 'Chat nicht verfügbar' };
+        name = data.playerName.trim();
+        recipients = [...io.sockets.sockets.values()].filter(client => !members.has(client.id));
+      } else {
+        if (!room || (data.scope === 'room' && room.status !== 'open') ||
+            (['game', 'team'].includes(data.scope) && room.status !== 'running')) return { ok: false, error: 'Chat nicht verfügbar' };
+        name = room.players.get(socket.id).name;
+        const session = room.sessions && room.sessions.get(socket.id);
+        const colorIndex = room.status === 'running' && session ? room.match.players[session.slot].team :
+          room.mode === 'teams' ? room.players.get(socket.id).team : [...room.players.keys()].indexOf(socket.id);
+        color = PLAYER_COLORS[colorIndex];
+        if (data.scope === 'room') recipients = [...room.players.keys()].map(id => io.sockets.sockets.get(id)).filter(Boolean);
+        else {
+          if (!session) return { ok: false, error: 'Chat nicht verfügbar' };
+          const team = room.match.players[session.slot].team;
+          recipients = [...room.sessions.entries()].filter(([, s]) => data.scope === 'game' || room.match.players[s.slot].team === team)
+            .map(([id]) => io.sockets.sockets.get(id)).filter(Boolean);
+        }
+      }
+      const message = { scope: data.scope, name, text: data.text.trim(), time: now, color };
+      for (const recipient of recipients) recipient.emit(EVENTS.CHAT_MESSAGE, message);
+      return { ok: true };
+    });
     handle(EVENTS.START, () => {
       const room = members.get(socket.id);
       if (!room || room.host !== socket.id) return { ok: false, error: 'Nur der Host kann starten' };
@@ -168,7 +222,16 @@ function installLobby(io) {
         return { ok: false, error: 'Mindestens zwei bereite Spieler erforderlich' };
       }
       const players = [...room.players.values()];
-      const match = new MultiplayerGame(players.map((p, team) => ({ name: p.name, team })), randomBytes(4).readUInt32LE());
+      if (room.mode === 'teams' && (players.length !== room.maxPlayers ||
+          players.filter(p => p.team === 0).length !== room.maxPlayers / 2)) {
+        return { ok: false, error: 'Zwei gleich große Teams und ein voller Raum sind erforderlich' };
+      }
+      const slots = room.maxPlayers > 4 ? [[0, 2, 4], [1, 3, 5]] : [[0, 2], [1, 3]];
+      const teamSlots = [0, 0];
+      const matchPlayers = players.map((p, index) => room.mode === 'teams'
+        ? { name: p.name, team: p.team, startIndex: slots[p.team][teamSlots[p.team]++] }
+        : { name: p.name, team: index });
+      const match = new MultiplayerGame(matchPlayers, randomBytes(4).readUInt32LE());
       room.match = match;
       room.status = 'running';
       room.sessions = new Map();

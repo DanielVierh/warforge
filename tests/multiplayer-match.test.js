@@ -116,3 +116,50 @@ test('radar reports contacts without exposing enemy identities outside normal si
   game.players[0].radar = false;
   assert.equal(game.snapshot(0).radarContacts.some(c => c.x === enemy.x && c.y === enemy.y), false);
 });
+
+test('six-player team maps have distinct bases and resources without friendly fire', () => {
+  const teams = Array.from({ length: 6 }, (_, i) => ({ name: 'Spieler ' + i, team: i % 2 }));
+  const game = new MultiplayerGame(teams, 42);
+  assert.equal(game.W, 128);
+  assert.equal(game.players.length, 6);
+  const hqs = game.buildings.filter(b => b.type === 'hq');
+  assert.equal(hqs.length, 6);
+  for (const [i, hq] of hqs.entries()) {
+    for (const other of hqs.slice(i + 1)) assert.ok(Math.hypot(hq.x - other.x, hq.y - other.y) > 30 * TS);
+    for (const type of ['metal', 'oil']) {
+      assert.ok(game.map.nodes.some(n => n.type === type && Math.hypot(n.x - hq.x, n.y - hq.y) < 20 * TS));
+    }
+  }
+  const own = game.units.find(u => u.owner === 0 && u.type === 'rifle');
+  const ally = game.units.find(u => u.owner === 2 && u.type === 'rifle');
+  const hp = ally.hp;
+  assert.equal(game.command(0, { type: 'attack', ids: [own.id], targetId: ally.id }).ok, false);
+  game.damage(ally, 100, 'bullet', own);
+  assert.equal(ally.hp, hp);
+  game.eliminate(game.players[0]);
+  game.eliminate(game.players[2]);
+  game.checkEnd();
+  assert.equal(game.over, false);
+  game.eliminate(game.players[4]);
+  game.checkEnd();
+  assert.equal(game.result.winningTeam, 1);
+});
+
+test('combat visuals only reveal events and projectiles in visible areas', () => {
+  const game = new MultiplayerGame(players, 42);
+  const own = game.units.find(u => u.owner === 0 && u.type === 'rifle');
+  const enemy = game.units.find(u => u.owner === 1 && u.type === 'rifle');
+  game.fireWeapon(own, enemy, own.def.w);
+  const visible = game.snapshot(0);
+  const hidden = game.snapshot(1);
+  assert.ok(visible.effects.some(e => e.kind === 'muzzle'));
+  assert.ok(visible.projectiles.length > 0);
+  assert.equal(hidden.effects.some(e => e.x === visible.effects[0].x && e.y === visible.effects[0].y), false);
+  assert.equal(hidden.projectiles.length, 0);
+  assert.equal(visible.projectiles[0].target, undefined);
+  assert.equal(visible.projectiles[0].owner, undefined);
+  game.recordEffect({ kind: 'impact', x: enemy.x, y: enemy.y, big: true });
+  game.recordEffect({ kind: 'impact', x: own.x, y: own.y, big: true });
+  const ids = game.snapshot(0).effects.map(e => e.id);
+  assert.deepEqual(ids, [1, 2]);
+});

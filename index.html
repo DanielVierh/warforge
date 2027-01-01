@@ -28,6 +28,7 @@
     <div id="modeinfo"></div>
     <div class="spacer"></div>
     <button class="tbtn" id="btn-speed" data-tip="Spielgeschwindigkeit ändern">1x</button>
+    <button class="tbtn hidden" id="btn-mp-chat">💬 Chat</button>
     <button class="tbtn" id="btn-tech" data-tip="Forschungsübersicht öffnen (T)">🔬 Forschung</button>
     <button class="tbtn" id="btn-menu" data-tip="Pausenmenü (Esc)">☰ Menü</button>
   </div>
@@ -49,6 +50,7 @@
     <button id="touch-clear" class="hidden" aria-label="Auswahl aufheben">Auswahl ✕</button>
     <button id="touch-map" aria-pressed="true">Karte</button>
     <button id="touch-status" aria-pressed="false">Status</button>
+    <button id="touch-chat" class="hidden">Chat</button>
     <button id="touch-confirm" class="hidden">Bau bestätigen</button>
     <button id="touch-cancel" class="hidden">Abbrechen</button>
     <span id="touch-protection"></span>
@@ -73,6 +75,16 @@
   </div>
 
   <div id="objectives" class="hidden"></div>
+  <div id="mp-chat" class="hidden">
+    <div class="mp-chat-header"><strong>Multiplayer-Chat</strong><button id="mp-chat-close" aria-label="Chat schließen">✕</button></div>
+    <div id="mp-chat-messages" aria-live="polite"></div>
+    <form id="mp-chat-form">
+      <label for="mp-chat-scope">Empfänger</label>
+      <select id="mp-chat-scope"><option value="game">Alle</option><option value="team">Team</option></select>
+      <input id="mp-chat-input" maxlength="300" aria-label="Chatnachricht" autocomplete="off">
+      <button type="submit">Senden</button>
+    </form>
+  </div>
   <div id="banner" class="hidden"></div>
   <div id="hint" class="hidden"></div>
 </div>
